@@ -1,0 +1,38 @@
+{
+    "name": "حاسبة سوء التغذية 5–17 سنة",
+    "short_name": "سوء التغذية",
+    "description": "حاسبة سوء التغذية للأطفال 5–17 سنة حسب دليل غزة (مايو 2026). تعمل بدون إنترنت.",
+    "lang": "ar",
+    "dir": "rtl",
+    "start_url": ".",
+    "scope": ".",
+    "display": "standalone",
+    "background_color": "#F6F7F7",
+    "theme_color": "#F6F7F7",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

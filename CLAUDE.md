@@ -1,0 +1,63 @@
+# Malnutrition z-score app (Gaza, children 5-17 years)
+
+Offline Flutter app for nurses. Inputs: sex, date of birth, measurement date,
+weight (kg), height (cm), MUAC (mm), oedema, winter clothes. Outputs:
+BMI, BMI-for-age z-score, weight-for-age z-score (5-10 years only), MUAC
+category, overall category (SAM / MAM / normal), enrolment and referral flags.
+
+## Source of truth
+
+`docs/guideline.pdf`: "Outpatient acute malnutrition screening and management
+guidelines for children 5-17 years, Gaza, May 2026". Above all its z-score
+tables on pages 7-14 (BMI-for-age, boys 7-10, girls 11-14), then pages 15-18
+(weight-for-age 5-10 years) and Table 2 on page 3 (MUAC cut-offs).
+If code, comments or anything else disagrees with the PDF, the PDF wins.
+
+## Hard rules
+
+1. The printed guideline tables decide the category. They are stored exactly
+   as printed in `packages/malnutrition_zscore/assets/guideline/`.
+   - value < printed -3 SD  -> SAM
+   - value < printed -2 SD  -> MAM
+   - otherwise              -> normal
+2. BMI and weight are rounded to one decimal (half up) before comparing with
+   the table, because the table has one decimal.
+3. The WHO LMS equation (`assets/who/`) only produces the z-score number shown
+   to the nurse. If it disagrees with the table on a cut-off line, the table
+   wins and the app shows the "on the cut-off line" notice.
+4. Never edit any file in `assets/guideline/`, `assets/who/` or
+   `assets/muac_cutoffs.json`, and never change a cut-off, age range or
+   clinical rule, without asking the user first.
+5. Fully offline: no internet permission, no network calls, no analytics.
+6. Do not store children's data in version 1.
+7. Age = completed months (5:3 = 63 months). Programme ages: 60-215 months.
+   BMI-for-age from 61 months; weight-for-age 61-120 months only.
+8. When the guideline is unclear, ask the user. Do not guess.
+
+## Layout
+
+- `packages/malnutrition_zscore/`: tested calculation package (pure Dart logic
+  plus JSON assets). The app depends on it with a path dependency.
+- `lib/`: the Flutter app (UI only; no clinical logic here).
+- `docs/guideline.pdf`: the guideline.
+
+## Commands
+
+- `cd packages/malnutrition_zscore && flutter test`: calculation tests
+- `flutter test`: app tests
+- `flutter analyze`
+- `powershell -ExecutionPolicy Bypass -File tool\build_release.ps1`: release
+  APKs for phones (arm64 for everyone, armeabi-v7a for old 32-bit phones),
+  split per ABI with debug symbols kept out in `build/debug-info`
+- `powershell -ExecutionPolicy Bypass -File tool\build_web.ps1 [-BaseHref /path/]`:
+  offline web version (PWA) for iPhone "Add to Home Screen". Output
+  `build/web`, upload as-is to a static HTTPS host. The engine is bundled (no
+  CDN); `web/sw.js` saves every file on first open; the script fills its file
+  list and fails if an external address appears. Internet is needed only
+  for the first install and updates.
+
+## Open decisions (waiting for the nutrition team)
+
+See `packages/malnutrition_zscore/README.md`: SAM at -3 SD, clothes
+correction at exactly 10 years, "borderline" MUAC for boys 14+ (5 mm),
+rounding to one decimal, age 60 months.

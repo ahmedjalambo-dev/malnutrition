@@ -1,0 +1,58 @@
+name: Deploy web to GitHub Pages
+
+# Every push to main: run all tests, build the offline web version, publish.
+# If a test fails, nothing is published.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Windows: tool/build_web.ps1 is a Windows PowerShell script.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.0
+          cache: true
+
+      - name: Calculation package tests
+        working-directory: packages/malnutrition_zscore
+        run: flutter test
+
+      - name: App analysis and tests
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build offline web version
+        shell: powershell
+        run: ./tool/build_web.ps1 -BaseHref /malnutrition/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

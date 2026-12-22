@@ -1,0 +1,269 @@
+import 'package:flutter/material.dart';
+import 'package:malnutrition_zscore/malnutrition_calculator.dart';
+
+import '../input_parsing.dart';
+import '../l10n/strings.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/status.dart';
+
+/// Shows the package's AssessmentResult. Every category, flag and notice
+/// comes from the package; this screen only displays them.
+class ResultScreen extends StatelessWidget {
+  final AssessmentResult result;
+  final Sex sex;
+  final DateTime measureDate;
+  final double weightEnteredKg;
+  final double heightCm;
+  final int? muacMm;
+
+  const ResultScreen({
+    super.key,
+    required this.result,
+    required this.sex,
+    required this.measureDate,
+    required this.weightEnteredKg,
+    required this.heightCm,
+    this.muacMm,
+  });
+
+  static const _oedemaNotices = {
+    Notice.oedemaReferInpatient,
+    Notice.severeOedemaComplication,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final t = Theme.of(context).textTheme;
+    final r = result;
+    final otherNotices =
+        r.notices.where((n) => !_oedemaNotices.contains(n)).toList();
+    final clothes = r.notices.contains(Notice.clothesCorrectionApplied);
+    final at60 = r.notices.contains(Notice.bmiStartsAt61Months);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s.resultTitle, style: t.titleLarge),
+        actions: const [LanguageButton()],
+      ),
+      bottomNavigationBar: BottomActionBar(children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            key: const Key('editButton'),
+            onPressed: () => Navigator.of(context).pop(false),
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            label: Text(s.editDetails, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+        const SizedBox(width: Space.md),
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('newChildButton'),
+            onPressed: () => Navigator.of(context).pop(true),
+            icon: const Icon(Icons.person_add_alt_1_rounded, size: 22),
+            label: Text(s.newChild, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ]),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(Space.lg, Space.sm, Space.lg, 0),
+          children: [
+            MaxWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (r.referInpatient) ...[
+                    ReferBanner(lines: [
+                      for (final n in r.notices)
+                        if (_oedemaNotices.contains(n)) s.notice(n),
+                    ]),
+                    const SizedBox(height: Space.md),
+                  ],
+                  ResultHero(status: r.overall, eligible: r.eligible),
+                  const SizedBox(height: Space.md),
+                  _ChildSummary(sex: sex, ageMonths: r.ageMonths, date: measureDate),
+                  const SizedBox(height: Space.xl),
+                  Section(
+                    title: s.indicators,
+                    icon: Icons.insights_rounded,
+                    gap: 0,
+                    children: [
+                      _IndicatorRow(
+                        key: const Key('bmiForAge'),
+                        title: s.bmiForAge,
+                        detail: r.bmiZ == null
+                            ? s.notCalculated60
+                            : '${s.zScore}  ${formatZ(r.bmiZ!)}',
+                        status: r.bmiStatus,
+                      ),
+                      const Divider(height: Space.xl),
+                      _IndicatorRow(
+                        key: const Key('weightForAge'),
+                        title: s.weightForAge,
+                        detail: r.wfaZ == null
+                            ? (at60 ? s.notCalculated60 : s.wfaNotApplicable)
+                            : '${s.zScore}  ${formatZ(r.wfaZ!)}',
+                        status: r.wfaStatus,
+                      ),
+                      const Divider(height: Space.xl),
+                      _IndicatorRow(
+                        key: const Key('muac'),
+                        title: s.muacTable2,
+                        detail: muacMm == null
+                            ? s.muacNotMeasured
+                            : '${ltr('$muacMm')} ${s.mm}',
+                        status: r.muacStatus,
+                      ),
+                    ],
+                  ),
+                  Section(
+                    title: s.measurements,
+                    icon: Icons.straighten_rounded,
+                    gap: Space.md,
+                    children: [
+                      if (clothes)
+                        _ValueRow(s.weightEntered,
+                            '${formatOneDecimal(weightEnteredKg)} ${s.kg}'),
+                      _ValueRow(s.weightUsed,
+                          '${formatOneDecimal(r.weightUsedKg)} ${s.kg}',
+                          key: const Key('weightUsed')),
+                      _ValueRow(
+                          s.heightLabel, '${formatOneDecimal(heightCm)} ${s.cm}'),
+                      _ValueRow(s.bmi, formatOneDecimal(r.bmi),
+                          key: const Key('bmi'), emphasis: true),
+                    ],
+                  ),
+                  if (otherNotices.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Space.xl),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                                start: Space.xs, bottom: Space.sm),
+                            child: Row(children: [
+                              const Icon(Icons.notifications_none_rounded,
+                                  size: 18, color: AppColors.primary),
+                              const SizedBox(width: Space.sm),
+                              Text(s.notes, style: t.titleSmall),
+                            ]),
+                          ),
+                          for (final n in otherNotices) ...[
+                            NoticeCallout(
+                              text: s.notice(n),
+                              tone: n == Notice.borderlineMuacBoy14Plus
+                                  ? NoticeTone.warning
+                                  : NoticeTone.info,
+                            ),
+                            const SizedBox(height: Space.sm),
+                          ],
+                        ],
+                      ),
+                    ),
+                  const AppFooter(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChildSummary extends StatelessWidget {
+  final Sex sex;
+  final int ageMonths;
+  final DateTime date;
+  const _ChildSummary(
+      {required this.sex, required this.ageMonths, required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final boy = sex == Sex.male;
+    return Row(children: [
+      Icon(boy ? Icons.boy_rounded : Icons.girl_rounded,
+          size: 22, color: AppColors.textMuted),
+      const SizedBox(width: Space.xs),
+      Expanded(
+        child: Text(
+          '${boy ? s.boy : s.girl} · ${s.ageValue(ageMonths)} · ${s.date(date)}',
+          key: const Key('childSummary'),
+          style: const TextStyle(
+              fontSize: 14, color: AppColors.textMuted, height: 1.45),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _IndicatorRow extends StatelessWidget {
+  final String title;
+  final String detail;
+  final NutritionStatus status;
+
+  const _IndicatorRow({
+    super.key,
+    required this.title,
+    required this.detail,
+    required this.status,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final na = status == NutritionStatus.notApplicable;
+    return Row(children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600, height: 1.4)),
+            const SizedBox(height: 2),
+            Text(detail,
+                style: TextStyle(
+                  fontSize: na ? 13 : 15,
+                  height: 1.45,
+                  fontWeight: na ? FontWeight.w400 : FontWeight.w500,
+                  color: na ? AppColors.textMuted : AppColors.text,
+                )),
+          ],
+        ),
+      ),
+      if (!na) ...[
+        const SizedBox(width: Space.md),
+        StatusPill(status),
+      ],
+    ]);
+  }
+}
+
+class _ValueRow extends StatelessWidget {
+  final String label, value;
+  final bool emphasis;
+  const _ValueRow(this.label, this.value, {super.key, this.emphasis = false});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(label,
+                style: const TextStyle(
+                    fontSize: 15, color: AppColors.textMuted, height: 1.45)),
+          ),
+          const SizedBox(width: Space.md),
+          Text(value,
+              style: TextStyle(
+                  fontSize: emphasis ? 17 : 15,
+                  fontWeight: emphasis ? FontWeight.w700 : FontWeight.w600,
+                  height: 1.45)),
+        ],
+      );
+}

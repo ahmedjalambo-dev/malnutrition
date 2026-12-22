@@ -1,0 +1,22 @@
+name: malnutrition_zscore
+description: Offline BMI-for-age and weight-for-age z-scores (WHO 2007) and MUAC classification for the Gaza outpatient acute malnutrition guideline, children 5-17 years.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  assets:
+    - assets/muac_cutoffs.json
+    - assets/who/
+    - assets/guideline/

@@ -1,0 +1,73 @@
+{
+ "source": "Gaza outpatient acute malnutrition guideline (May 2026), Table 2",
+ "unit": "mm",
+ "ageUnit": "completed years",
+ "note": "Ages 14-17: borderline boys should be referred (guideline note on Table 1/2).",
+ "rows": [
+  {
+   "ageYears": 5,
+   "samBelow": 130,
+   "mamBelow": 140
+  },
+  {
+   "ageYears": 6,
+   "samBelow": 135,
+   "mamBelow": 145
+  },
+  {
+   "ageYears": 7,
+   "samBelow": 140,
+   "mamBelow": 150
+  },
+  {
+   "ageYears": 8,
+   "samBelow": 150,
+   "mamBelow": 155
+  },
+  {
+   "ageYears": 9,
+   "samBelow": 155,
+   "mamBelow": 160
+  },
+  {
+   "ageYears": 10,
+   "samBelow": 160,
+   "mamBelow": 170
+  },
+  {
+   "ageYears": 11,
+   "samBelow": 165,
+   "mamBelow": 175
+  },
+  {
+   "ageYears": 12,
+   "samBelow": 170,
+   "mamBelow": 180
+  },
+  {
+   "ageYears": 13,
+   "samBelow": 175,
+   "mamBelow": 190
+  },
+  {
+   "ageYears": 14,
+   "samBelow": 180,
+   "mamBelow": 200
+  },
+  {
+   "ageYears": 15,
+   "samBelow": 185,
+   "mamBelow": 205
+  },
+  {
+   "ageYears": 16,
+   "samBelow": 195,
+   "mamBelow": 210
+  },
+  {
+   "ageYears": 17,
+   "samBelow": 200,
+   "mamBelow": 210
+  }
+ ]
+}
