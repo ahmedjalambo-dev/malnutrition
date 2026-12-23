@@ -27,6 +27,14 @@ class AppStrings {
       'أداة مساعدة للقرار. الحكم السريري يأتي أولاً. المرجع: دليل غزة للعيادات الخارجية لسوء التغذية الحاد، مايو 2026.',
       'Decision support tool. Clinical judgement comes first. Reference: Gaza outpatient malnutrition guideline, May 2026.');
 
+  String get updateReady =>
+      _t('نسخة جديدة من التطبيق جاهزة.', 'A new version of the app is ready.');
+  String get updateNow => _t('حدّث', 'Update');
+  String get updateConfirmTitle =>
+      _t('تحديث التطبيق الآن؟', 'Update the app now?');
+  String get updateConfirmBody => _t(
+      'سيُعاد فتح التطبيق وتُمسح البيانات المدخلة في النموذج.',
+      'The app will reload and the data entered in the form will be cleared.');
   String get developedBy => _t('من تطوير', 'Developed by');
   String get linkOpenFailed =>
       _t('تعذّر فتح الرابط.', 'Could not open the link.');

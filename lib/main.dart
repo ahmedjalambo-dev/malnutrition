@@ -8,6 +8,7 @@ import 'screens/input_screen.dart';
 import 'screens/install_guide_screen.dart';
 import 'licenses.dart';
 import 'settings/language_store.dart';
+import 'update/update_signal.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 
@@ -36,6 +37,11 @@ class MalnutritionApp extends StatefulWidget {
   /// Where the chosen language is remembered (tests pass their own).
   final LanguageStore? languageStore;
 
+  /// Web: becomes true when a new version has downloaded in the background.
+  /// [reload] shows it. Tests pass their own; on Android it never fires.
+  final ValueNotifier<bool>? updateReady;
+  final VoidCallback? reload;
+
   const MalnutritionApp({
     super.key,
     this.loader = loadCalculator,
@@ -43,6 +49,8 @@ class MalnutritionApp extends StatefulWidget {
     this.install,
     this.installStore,
     this.languageStore,
+    this.updateReady,
+    this.reload,
   });
 
   @override
@@ -57,10 +65,15 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
   late final Future<MalnutritionCalculator> _calculator;
   late final InstallInfo _install;
   late final InstallStore _installStore;
+  late final ValueNotifier<bool> _updateReady;
 
   @override
   void initState() {
     super.initState();
+    _updateReady = widget.updateReady ?? ValueNotifier(false);
+    if (widget.updateReady == null) {
+      listenForUpdate(() => _updateReady.value = true);
+    }
     _languageStore = widget.languageStore ?? createLanguageStore();
     _install = widget.install ?? detectInstallInfo();
     _installStore = widget.installStore ?? createInstallStore();
@@ -110,6 +123,8 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
               clock: widget.clock,
               install: _install,
               store: _installStore,
+              updateReady: _updateReady,
+              reload: widget.reload ?? reloadApp,
             );
           }
           return Scaffold(
@@ -176,12 +191,16 @@ class _AppHome extends StatefulWidget {
   final DateTime Function() clock;
   final InstallInfo install;
   final InstallStore store;
+  final ValueNotifier<bool> updateReady;
+  final VoidCallback reload;
 
   const _AppHome({
     required this.calculator,
     required this.clock,
     required this.install,
     required this.store,
+    required this.updateReady,
+    required this.reload,
   });
 
   @override
@@ -217,6 +236,8 @@ class _AppHomeState extends State<_AppHome> {
       clock: widget.clock,
       install: widget.install,
       showInstallReminder: _remind,
+      updateReady: widget.updateReady,
+      onReload: widget.reload,
     );
   }
 }

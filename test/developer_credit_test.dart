@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malnutrition/developer.dart';
 import 'package:malnutrition/l10n/strings.dart';
+import 'package:malnutrition/version.dart';
 import 'package:malnutrition/widgets/common.dart';
 
 import 'helpers.dart';
@@ -54,22 +57,46 @@ void main() {
     expect(creditText(tester), isNot(contains('أحمد جلمبو')));
   });
 
-  testWidgets('six icons (incl. email), each opens its own link', (tester) async {
+  testWidgets('seven icons in priority order, each opens its own link',
+      (tester) async {
     useTallScreen(tester);
     await tester.pumpWidget(footer());
     const expected = {
-      'facebook': 'https://www.facebook.com/ahmedjalambo.dev',
-      'whatsapp': 'https://wa.me/970567450493',
-      'email': 'mailto:ahmedjalambo.dev@gmail.com',
-      'instagram': 'https://www.instagram.com/jalambo_ahmed/',
       'linkedin': 'https://www.linkedin.com/in/ahmed-jalambo/',
+      'email': 'mailto:ahmedjalambo.dev@gmail.com',
+      'whatsapp': 'https://wa.me/970567450493',
+      'telegram': 'https://t.me/ahmedjalambo_dev',
       'github': 'https://github.com/ahmedjalambo-dev',
+      'facebook': 'https://www.facebook.com/ahmedjalambo.dev',
+      'instagram': 'https://www.instagram.com/jalambo_ahmed/',
     };
+    expect(developerLinks.map((l) => l.id).toList(), expected.keys.toList());
+    // Shown left to right in the same order (English layout).
+    await tester.pumpWidget(footer(locale: const Locale('en')));
+    final xs = [
+      for (final id in expected.keys)
+        tester.getCenter(find.byKey(Key('link_$id'))).dx
+    ];
+    expect(xs, [...xs]..sort());
     for (final e in expected.entries) {
       await tester.tap(find.byKey(Key('link_${e.key}')));
       await tester.pump();
     }
     expect(opened.map((u) => u.toString()).toList(), expected.values.toList());
+  });
+
+  testWidgets('version number under the icons', (tester) async {
+    useTallScreen(tester);
+    await tester.pumpWidget(footer());
+    expect(find.text('v$appVersion'), findsOneWidget);
+  });
+
+  test('footer version matches pubspec.yaml', () {
+    final line = File('pubspec.yaml')
+        .readAsLinesSync()
+        .firstWhere((l) => l.startsWith('version:'));
+    final version = line.split(':')[1].trim().split('+').first;
+    expect(appVersion, version);
   });
 
   testWidgets('a link that cannot open shows a short message', (tester) async {

@@ -98,9 +98,32 @@
   <script src="flutter_bootstrap.js" async></script>
   <script>
     // Offline support: sw.js keeps a copy of every app file on the device.
+    // Updates: the browser checks sw.js when the app opens, when it comes
+    // back from the background, and every hour while it stays open. When a
+    // new version has fully downloaded, the app is told so it can offer
+    // "Update" (not on the very first install). Offline, checks just fail.
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js');
+        var hadVersion = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.register('sw.js').then(function (reg) {
+          function check() { reg.update().catch(function () {}); }
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') check();
+          });
+          setInterval(check, 60 * 60 * 1000);
+          reg.addEventListener('updatefound', function () {
+            var worker = reg.installing;
+            if (!worker) return;
+            worker.addEventListener('statechange', function () {
+              if (worker.state === 'activated' && hadVersion) {
+                window.malnutritionUpdateReady = true;
+                if (typeof window.malnutritionOnUpdate === 'function') {
+                  window.malnutritionOnUpdate();
+                }
+              }
+            });
+          });
+        }).catch(function () {});
       });
     }
   </script>

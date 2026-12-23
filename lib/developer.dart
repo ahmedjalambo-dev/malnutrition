@@ -22,19 +22,22 @@ class DeveloperLink {
   const DeveloperLink(this.id, this.label, this.icon, this.url);
 }
 
+// Order by priority: professional first, then direct contact, then social.
 const List<DeveloperLink> developerLinks = [
-  DeveloperLink('facebook', 'Facebook', FontAwesomeIcons.facebookF,
-      'https://www.facebook.com/ahmedjalambo.dev'),
-  DeveloperLink('whatsapp', 'WhatsApp', FontAwesomeIcons.whatsapp,
-      'https://wa.me/970567450493'),
-  DeveloperLink('email', 'Email', FontAwesomeIcons.envelope,
-      'mailto:ahmedjalambo.dev@gmail.com'),
-  DeveloperLink('instagram', 'Instagram', FontAwesomeIcons.instagram,
-      'https://www.instagram.com/jalambo_ahmed/'),
   DeveloperLink('linkedin', 'LinkedIn', FontAwesomeIcons.linkedinIn,
       'https://www.linkedin.com/in/ahmed-jalambo/'),
+  DeveloperLink('email', 'Email', FontAwesomeIcons.solidEnvelope,
+      'mailto:ahmedjalambo.dev@gmail.com'),
+  DeveloperLink('whatsapp', 'WhatsApp', FontAwesomeIcons.whatsapp,
+      'https://wa.me/970567450493'),
+  DeveloperLink('telegram', 'Telegram', FontAwesomeIcons.telegram,
+      'https://t.me/ahmedjalambo_dev'),
   DeveloperLink('github', 'GitHub', FontAwesomeIcons.github,
       'https://github.com/ahmedjalambo-dev'),
+  DeveloperLink('facebook', 'Facebook', FontAwesomeIcons.facebookF,
+      'https://www.facebook.com/ahmedjalambo.dev'),
+  DeveloperLink('instagram', 'Instagram', FontAwesomeIcons.instagram,
+      'https://www.instagram.com/jalambo_ahmed/'),
 ];
 
 /// Opens a link outside the app (Android: MainActivity.kt; web: a new tab).

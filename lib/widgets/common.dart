@@ -5,6 +5,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../developer.dart';
 import '../input_parsing.dart';
 import '../l10n/strings.dart';
+import '../version.dart';
 import '../theme.dart';
 
 /// Gives every screen access to the Arabic/English switch.
@@ -180,39 +181,37 @@ class DeveloperCredit extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
         ),
-        const SizedBox(height: Space.md),
+        const SizedBox(height: Space.xs),
+        // Small grey icons in the footer's text colour; each keeps a
+        // 40x40 invisible tap area so it stays easy to press.
         Wrap(
           alignment: WrapAlignment.center,
-          spacing: Space.md,
-          runSpacing: Space.sm,
+          spacing: Space.xs,
           children: [
             for (final link in developerLinks)
-              Tooltip(
-                message: link.label,
-                child: Semantics(
-                  button: true,
-                  label: link.label,
-                  excludeSemantics: true,
-                  child: Material(
-                    color: AppColors.primaryTint,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: Key('link_${link.id}'),
-                      onTap: () => _open(context, link),
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Center(
-                          child: FaIcon(link.icon,
-                              size: 19, color: AppColors.primary),
-                        ),
-                      ),
-                    ),
-                  ),
+              IconButton(
+                key: Key('link_${link.id}'),
+                tooltip: link.label,
+                onPressed: () => _open(context, link),
+                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                  foregroundColor: AppColors.textMuted,
+                  highlightColor: AppColors.neutralTint,
                 ),
+                icon: FaIcon(link.icon,
+                    size: 16,
+                    color: AppColors.textMuted,
+                    semanticLabel: link.label),
               ),
           ],
+        ),
+        const SizedBox(height: Space.xs),
+        Text(
+          'v$appVersion',
+          key: const Key('appVersion'),
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(fontSize: 12, color: Color(0xFF8A9494)),
         ),
       ],
     );

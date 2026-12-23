@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:malnutrition_zscore/malnutrition_calculator.dart';
 
@@ -27,6 +28,10 @@ class InputScreen extends StatefulWidget {
   /// Show the small "add to Home Screen" bar (later visits, not installed).
   final bool showInstallReminder;
 
+  /// Web: true when a new version is ready; [onReload] shows it.
+  final ValueListenable<bool>? updateReady;
+  final VoidCallback? onReload;
+
   const InputScreen({
     super.key,
     required this.calculator,
@@ -34,6 +39,8 @@ class InputScreen extends StatefulWidget {
     this.initialBirthDate,
     this.install = InstallInfo.none,
     this.showInstallReminder = false,
+    this.updateReady,
+    this.onReload,
   });
 
   @override
@@ -356,6 +363,12 @@ class _InputScreenState extends State<InputScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.updateReady != null)
+                    ValueListenableBuilder<bool>(
+                      valueListenable: widget.updateReady!,
+                      builder: (context, ready, _) =>
+                          ready ? _updateBanner(s) : const SizedBox.shrink(),
+                    ),
                   if (widget.showInstallReminder && !_reminderClosed)
                     _installReminder(s),
                   _childSection(s, ageProblem),
@@ -370,6 +383,54 @@ class _InputScreenState extends State<InputScreen> {
       ),
     );
   }
+
+  Future<void> _confirmReload() async {
+    if (!_isEmpty) {
+      final s = AppStrings.of(context);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(s.updateConfirmTitle),
+          content: Text(s.updateConfirmBody),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false), child: Text(s.cancel)),
+            TextButton(
+              key: const Key('confirmUpdate'),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(s.updateNow),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    widget.onReload?.call();
+  }
+
+  Widget _updateBanner(AppStrings s) => Container(
+        key: const Key('updateBanner'),
+        margin: const EdgeInsets.only(bottom: Space.lg),
+        padding: const EdgeInsetsDirectional.fromSTEB(Space.md, Space.xs, Space.xs, Space.xs),
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(Radii.field),
+        ),
+        child: Row(children: [
+          const Icon(Icons.system_update_alt_rounded, size: 20, color: Colors.white),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: Text(s.updateReady,
+                style: const TextStyle(fontSize: 13.5, height: 1.45, color: Colors.white)),
+          ),
+          TextButton(
+            key: const Key('updateNow'),
+            onPressed: _confirmReload,
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            child: Text(s.updateNow),
+          ),
+        ]),
+      );
 
   void _openGuide() {
     Navigator.of(context).push(MaterialPageRoute(
