@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malnutrition/main.dart';
+import 'package:malnutrition/settings/language_store.dart';
 import 'package:malnutrition_zscore/malnutrition_calculator.dart';
 
 import 'helpers.dart';
@@ -32,7 +33,7 @@ void main() {
       (tester) async {
     useTallScreen(tester);
     await tester.runAsync(() async {
-      await tester.pumpWidget(const MalnutritionApp());
+      await tester.pumpWidget(MalnutritionApp(languageStore: MemoryLanguageStore()));
       await Future<void>.delayed(const Duration(seconds: 2));
     });
     await tester.pumpAndSettle();
@@ -42,7 +43,9 @@ void main() {
 
   testWidgets('a failed load shows the Arabic error screen', (tester) async {
     await tester.pumpWidget(
-        MalnutritionApp(loader: () => Future.error(StateError('missing'))));
+        MalnutritionApp(
+            loader: () => Future.error(StateError('missing')),
+            languageStore: MemoryLanguageStore('ar')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('loadError')), findsOneWidget);
     expect(find.textContaining('تعذّر تحميل جداول الدليل'), findsOneWidget);

@@ -4,6 +4,7 @@ import 'package:malnutrition/install/install_info.dart';
 import 'package:malnutrition/l10n/strings.dart';
 import 'package:malnutrition/main.dart';
 import 'package:malnutrition/screens/install_guide_screen.dart';
+import 'package:malnutrition/settings/language_store.dart';
 
 import 'helpers.dart';
 
@@ -62,8 +63,12 @@ void main() {
     Future<void> start(WidgetTester tester, InstallInfo install,
         InstallStore store) async {
       useTallScreen(tester);
+      // Arabic is saved, so these checks read the Arabic texts.
       await tester.pumpWidget(MalnutritionApp(
-          loader: () async => calc, install: install, installStore: store));
+          loader: () async => calc,
+          install: install,
+          installStore: store,
+          languageStore: MemoryLanguageStore('ar')));
       await tester.pumpAndSettle();
     }
 

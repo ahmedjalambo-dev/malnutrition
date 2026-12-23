@@ -170,9 +170,9 @@ class DeveloperCredit extends StatelessWidget {
         Text.rich(
           TextSpan(children: [
             TextSpan(text: '${s.developedBy} '),
-            // The name is always English, kept left-to-right.
+            // Arabic name in Arabic; the English name kept left-to-right.
             TextSpan(
-              text: ltr(developerName),
+              text: s.ar ? developerName(true) : ltr(developerName(false)),
               style: const TextStyle(
                   fontWeight: FontWeight.w700, color: AppColors.text),
             ),

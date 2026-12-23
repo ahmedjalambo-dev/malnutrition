@@ -4,6 +4,7 @@ import 'package:malnutrition/input_parsing.dart';
 import 'package:malnutrition/l10n/strings.dart';
 import 'package:malnutrition/main.dart';
 import 'package:malnutrition/screens/input_screen.dart';
+import 'package:malnutrition/settings/language_store.dart';
 import 'package:malnutrition/widgets/selectors.dart';
 import 'package:malnutrition_zscore/malnutrition_calculator.dart';
 
@@ -16,36 +17,55 @@ void main() {
   final calc = buildCalculator();
   DateTime june2026() => DateTime(2026, 6, 1);
 
-  testWidgets('opens in Arabic, right-to-left, no counter demo',
+  TextDirection direction(WidgetTester tester) =>
+      Directionality.of(tester.element(find.byKey(const Key('calculateButton'))));
+
+  testWidgets('opens in English (left-to-right) when nothing is saved',
       (tester) async {
     useTallScreen(tester);
-    await tester.pumpWidget(MalnutritionApp(loader: () async => calc));
+    await tester.pumpWidget(MalnutritionApp(
+        loader: () async => calc, languageStore: MemoryLanguageStore()));
     await tester.pumpAndSettle();
 
-    expect(find.text(ar.appTitle), findsOneWidget);
-    expect(find.text(ar.calculate), findsOneWidget);
+    expect(find.text(en.appTitle), findsOneWidget);
+    expect(find.text(en.calculate), findsOneWidget);
     expect(find.byKey(const Key('footer')), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
-    final ctx = tester.element(find.byKey(const Key('calculateButton')));
-    expect(Directionality.of(ctx), TextDirection.rtl);
+    expect(direction(tester), TextDirection.ltr);
   });
 
-  testWidgets('language toggle switches to English (LTR) and back',
+  testWidgets('language toggle switches to Arabic (RTL) and back, and is saved',
       (tester) async {
     useTallScreen(tester);
-    await tester.pumpWidget(MalnutritionApp(loader: () async => calc));
+    final store = MemoryLanguageStore();
+    await tester.pumpWidget(
+        MalnutritionApp(loader: () async => calc, languageStore: store));
     await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('languageToggle')));
+    await tester.pumpAndSettle();
+    expect(find.text(ar.calculate), findsOneWidget);
+    expect(find.text(ar.boy), findsOneWidget);
+    expect(direction(tester), TextDirection.rtl);
+    expect(store.saved, 'ar');
 
     await tester.tap(find.byKey(const Key('languageToggle')));
     await tester.pumpAndSettle();
     expect(find.text(en.calculate), findsOneWidget);
-    expect(find.text(en.boy), findsOneWidget);
-    final ctx = tester.element(find.byKey(const Key('calculateButton')));
-    expect(Directionality.of(ctx), TextDirection.ltr);
+    expect(store.saved, 'en');
+  });
 
-    await tester.tap(find.byKey(const Key('languageToggle')));
+  testWidgets('remembered Arabic: opens straight in Arabic (RTL)',
+      (tester) async {
+    useTallScreen(tester);
+    await tester.pumpWidget(MalnutritionApp(
+        loader: () async => calc, languageStore: MemoryLanguageStore('ar')));
+    // No English input screen is ever shown before Arabic.
+    await tester.pump();
+    expect(find.text(en.calculate), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text(ar.calculate), findsOneWidget);
+    expect(direction(tester), TextDirection.rtl);
   });
 
   testWidgets('empty form shows clear Arabic errors; MUAC is optional',
@@ -292,7 +312,9 @@ void main() {
         (tester) async {
       useTallScreen(tester);
       await tester.pumpWidget(MalnutritionApp(
-          loader: () async => calc, clock: june2026));
+          loader: () async => calc,
+          clock: june2026,
+          languageStore: MemoryLanguageStore('ar')));
       await tester.pumpAndSettle();
       await typeBirth(tester, '15122016');
       expect(fieldText(tester), '15‏/12‏/2016');

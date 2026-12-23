@@ -1,9 +1,9 @@
 {
-    "name": "حاسبة سوء التغذية 5–17 سنة",
+    "name": "Malnutrition calculator 5–17 years",
     "short_name": "Malnutrition",
-    "description": "حاسبة سوء التغذية للأطفال 5–17 سنة حسب دليل غزة (مايو 2026). تعمل بدون إنترنت.",
-    "lang": "ar",
-    "dir": "rtl",
+    "description": "Malnutrition calculator for children 5–17 years, Gaza guideline (May 2026). Works offline.",
+    "lang": "en",
+    "dir": "ltr",
     "start_url": ".",
     "scope": ".",
     "display": "standalone",

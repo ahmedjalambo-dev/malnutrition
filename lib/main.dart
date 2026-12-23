@@ -7,6 +7,7 @@ import 'l10n/strings.dart';
 import 'screens/input_screen.dart';
 import 'screens/install_guide_screen.dart';
 import 'licenses.dart';
+import 'settings/language_store.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 
@@ -32,12 +33,16 @@ class MalnutritionApp extends StatefulWidget {
   final InstallInfo? install;
   final InstallStore? installStore;
 
+  /// Where the chosen language is remembered (tests pass their own).
+  final LanguageStore? languageStore;
+
   const MalnutritionApp({
     super.key,
     this.loader = loadCalculator,
     this.clock = DateTime.now,
     this.install,
     this.installStore,
+    this.languageStore,
   });
 
   @override
@@ -45,8 +50,10 @@ class MalnutritionApp extends StatefulWidget {
 }
 
 class _MalnutritionAppState extends State<MalnutritionApp> {
-  // Always starts in Arabic; the choice is not saved (nothing is stored).
-  Locale _locale = const Locale('ar');
+  // English by default; the last language the user picked is remembered
+  // (one setting on the device, no children's data).
+  Locale _locale = const Locale('en');
+  late final LanguageStore _languageStore;
   late final Future<MalnutritionCalculator> _calculator;
   late final InstallInfo _install;
   late final InstallStore _installStore;
@@ -54,16 +61,33 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
   @override
   void initState() {
     super.initState();
-    _calculator = widget.loader();
+    _languageStore = widget.languageStore ?? createLanguageStore();
     _install = widget.install ?? detectInstallInfo();
     _installStore = widget.installStore ?? createInstallStore();
+    _calculator = _start();
   }
 
-  void _toggle() => setState(
-    () => _locale = _locale.languageCode == 'ar'
-        ? const Locale('en')
-        : const Locale('ar'),
-  );
+  /// Loads the tables and the saved language together, so the first screen
+  /// already shows in the right language (no English flash before Arabic).
+  Future<MalnutritionCalculator> _start() async {
+    // ignore(): a fast failure is not reported as unhandled while the
+    // language is read; the error still reaches the loading screen below.
+    final calculator = widget.loader()..ignore();
+    String? saved;
+    try {
+      saved = await _languageStore.load();
+    } catch (_) {}
+    if (saved == 'ar' && mounted) {
+      setState(() => _locale = const Locale('ar'));
+    }
+    return calculator;
+  }
+
+  void _toggle() {
+    final next = _locale.languageCode == 'ar' ? 'en' : 'ar';
+    setState(() => _locale = Locale(next));
+    _languageStore.save(next);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +95,7 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
       debugShowCheckedModeBanner: false,
       onGenerateTitle: (c) => AppStrings.of(c).appTitle,
       locale: _locale,
-      supportedLocales: const [Locale('ar'), Locale('en')],
+      supportedLocales: const [Locale('en'), Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) =>
           LanguageScope(toggle: _toggle, child: child!),

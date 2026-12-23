@@ -35,14 +35,15 @@ void main() {
   });
   tearDown(() => openExternalUrl = original);
 
-  testWidgets('Arabic: "من تطوير Ahmed Jalambo" under the disclaimer',
+  testWidgets('Arabic: "من تطوير أحمد جلمبو" under the disclaimer',
       (tester) async {
     useTallScreen(tester);
     await tester.pumpWidget(footer());
     expect(find.text(ar.footer), findsOneWidget);
     final t = creditText(tester);
     expect(t, contains(ar.developedBy));
-    expect(t, contains(developerName));
+    expect(t, contains('أحمد جلمبو'));
+    expect(t, isNot(contains('Ahmed Jalambo')));
   });
 
   testWidgets('English: "Developed by Ahmed Jalambo"', (tester) async {
@@ -50,14 +51,16 @@ void main() {
     await tester.pumpWidget(footer(locale: const Locale('en')));
     expect(creditText(tester), contains('Developed by'));
     expect(creditText(tester), contains('Ahmed Jalambo'));
+    expect(creditText(tester), isNot(contains('أحمد جلمبو')));
   });
 
-  testWidgets('five icons, each opens its own profile', (tester) async {
+  testWidgets('six icons (incl. email), each opens its own link', (tester) async {
     useTallScreen(tester);
     await tester.pumpWidget(footer());
     const expected = {
       'facebook': 'https://www.facebook.com/ahmedjalambo.dev',
-      'whatsapp': 'https://wa.me/970567450439',
+      'whatsapp': 'https://wa.me/970567450493',
+      'email': 'mailto:ahmedjalambo.dev@gmail.com',
       'instagram': 'https://www.instagram.com/jalambo_ahmed/',
       'linkedin': 'https://www.linkedin.com/in/ahmed-jalambo/',
       'github': 'https://github.com/ahmedjalambo-dev',
