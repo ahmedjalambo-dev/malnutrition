@@ -32,9 +32,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  font_awesome_flutter: ^11.0.0
   malnutrition_zscore:
     path: packages/malnutrition_zscore
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

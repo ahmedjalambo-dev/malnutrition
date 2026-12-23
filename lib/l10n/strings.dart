@@ -27,6 +27,10 @@ class AppStrings {
       'أداة مساعدة للقرار. الحكم السريري يأتي أولاً. المرجع: دليل غزة للعيادات الخارجية لسوء التغذية الحاد، مايو 2026.',
       'Decision support tool. Clinical judgement comes first. Reference: Gaza outpatient malnutrition guideline, May 2026.');
 
+  String get developedBy => _t('من تطوير', 'Developed by');
+  String get linkOpenFailed =>
+      _t('تعذّر فتح الرابط.', 'Could not open the link.');
+
   // ---- Input screen ----
   String get sectionChild => _t('بيانات الطفل', 'Child');
   String get sectionMeasurements => _t('القياسات', 'Measurements');

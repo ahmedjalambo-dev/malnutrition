@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
+import '../developer.dart';
+import '../input_parsing.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 
@@ -124,13 +128,95 @@ class AppFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
-        child: Text(
-          AppStrings.of(context).footer,
-          key: const Key('footer'),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
+        child: Column(
+          children: [
+            Text(
+              AppStrings.of(context).footer,
+              key: const Key('footer'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: Space.lg),
+            const Divider(indent: Space.xxl, endIndent: Space.xxl),
+            const SizedBox(height: Space.lg),
+            const DeveloperCredit(),
+          ],
         ),
       );
+}
+
+/// "Developed by Ahmed Jalambo" and the profile links (lib/developer.dart).
+class DeveloperCredit extends StatelessWidget {
+  const DeveloperCredit({super.key});
+
+  Future<void> _open(BuildContext context, DeveloperLink link) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final failed = AppStrings.of(context).linkOpenFailed;
+    bool ok;
+    try {
+      ok = await openExternalUrl(Uri.parse(link.url));
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) messenger?.showSnackBar(SnackBar(content: Text(failed)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Column(
+      key: const Key('developerCredit'),
+      children: [
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: '${s.developedBy} '),
+            // The name is always English, kept left-to-right.
+            TextSpan(
+              text: ltr(developerName),
+              style: const TextStyle(
+                  fontWeight: FontWeight.w700, color: AppColors.text),
+            ),
+          ]),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 14, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: Space.md),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: Space.md,
+          runSpacing: Space.sm,
+          children: [
+            for (final link in developerLinks)
+              Tooltip(
+                message: link.label,
+                child: Semantics(
+                  button: true,
+                  label: link.label,
+                  excludeSemantics: true,
+                  child: Material(
+                    color: AppColors.primaryTint,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: Key('link_${link.id}'),
+                      onTap: () => _open(context, link),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(
+                          child: FaIcon(link.icon,
+                              size: 19, color: AppColors.primary),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// Keeps content readable on tablets.

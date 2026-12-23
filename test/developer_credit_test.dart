@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:malnutrition/developer.dart';
+import 'package:malnutrition/l10n/strings.dart';
+import 'package:malnutrition/widgets/common.dart';
+
+import 'helpers.dart';
+
+const ar = AppStrings(true);
+const en = AppStrings(false);
+
+Widget footer({Locale locale = const Locale('ar'), double textScale = 1.0}) =>
+    wrap(const Scaffold(body: SingleChildScrollView(child: AppFooter())),
+        locale: locale, textScale: textScale);
+
+String creditText(WidgetTester tester) => tester
+    .widget<RichText>(find.descendant(
+        of: find.byKey(const Key('developerCredit')),
+        matching: find.byType(RichText)).first)
+    .text
+    .toPlainText();
+
+void main() {
+  late List<Uri> opened;
+  late bool succeed;
+  final original = openExternalUrl;
+
+  setUp(() {
+    opened = [];
+    succeed = true;
+    openExternalUrl = (url) async {
+      opened.add(url);
+      return succeed;
+    };
+  });
+  tearDown(() => openExternalUrl = original);
+
+  testWidgets('Arabic: "من تطوير Ahmed Jalambo" under the disclaimer',
+      (tester) async {
+    useTallScreen(tester);
+    await tester.pumpWidget(footer());
+    expect(find.text(ar.footer), findsOneWidget);
+    final t = creditText(tester);
+    expect(t, contains(ar.developedBy));
+    expect(t, contains(developerName));
+  });
+
+  testWidgets('English: "Developed by Ahmed Jalambo"', (tester) async {
+    useTallScreen(tester);
+    await tester.pumpWidget(footer(locale: const Locale('en')));
+    expect(creditText(tester), contains('Developed by'));
+    expect(creditText(tester), contains('Ahmed Jalambo'));
+  });
+
+  testWidgets('five icons, each opens its own profile', (tester) async {
+    useTallScreen(tester);
+    await tester.pumpWidget(footer());
+    const expected = {
+      'facebook': 'https://www.facebook.com/ahmedjalambo.dev',
+      'whatsapp': 'https://wa.me/970567450439',
+      'instagram': 'https://www.instagram.com/jalambo_ahmed/',
+      'linkedin': 'https://www.linkedin.com/in/ahmed-jalambo/',
+      'github': 'https://github.com/ahmedjalambo-dev',
+    };
+    for (final e in expected.entries) {
+      await tester.tap(find.byKey(Key('link_${e.key}')));
+      await tester.pump();
+    }
+    expect(opened.map((u) => u.toString()).toList(), expected.values.toList());
+  });
+
+  testWidgets('a link that cannot open shows a short message', (tester) async {
+    useTallScreen(tester);
+    succeed = false;
+    await tester.pumpWidget(footer());
+    await tester.tap(find.byKey(const Key('link_github')));
+    await tester.pumpAndSettle();
+    expect(find.text(ar.linkOpenFailed), findsOneWidget);
+  });
+
+  for (final locale in const [Locale('ar'), Locale('en')]) {
+    testWidgets('fits a small phone with large text (${locale.languageCode})',
+        (tester) async {
+      useSmallPhone(tester);
+      await tester.pumpWidget(footer(locale: locale, textScale: 1.3));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('link_github')), findsOneWidget);
+    });
+  }
+}

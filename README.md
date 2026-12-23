@@ -56,3 +56,5 @@ version to GitHub Pages (`.github/workflows/pages.yml`).
 No internet permission on Android, no network calls, no analytics, and no
 children's data is stored. The web version needs the internet only to install
 and to update.
+The only links in the app are the developer's profile pages in the footer;
+they open in the browser or the platform's app only when tapped.
