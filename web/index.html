@@ -14,19 +14,79 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="سوء التغذية">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Malnutrition">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
   <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="preload" as="image" href="icons/Icon-192.png">
 
   <title>حاسبة سوء التغذية</title>
   <link rel="manifest" href="manifest.json">
 
   <style>
+    /* Loading screen: shown at once, before Flutter starts, so the nurse
+       never sees a blank page. Removed on Flutter's first frame. */
+    @font-face {
+      font-family: 'IBM Plex Sans Arabic';
+      src: url('assets/assets/fonts/IBM_Plex_Sans_Arabic/IBMPlexSansArabic-Medium.ttf') format('truetype');
+      font-weight: 500;
+      font-display: swap;
+    }
     html, body { margin: 0; height: 100%; background: #F6F7F7; }
+    #splash {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; padding: 24px; box-sizing: border-box; text-align: center;
+      background: #F6F7F7; color: #1B2424;
+      font-family: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      font-weight: 500;
+      transition: opacity .35s ease;
+    }
+    #splash.done { opacity: 0; pointer-events: none; }
+    #splash img { width: 96px; height: 96px; border-radius: 22px; margin-bottom: 8px; }
+    #splash .name { font-size: 20px; font-weight: 700; }
+    #splash .spinner {
+      width: 32px; height: 32px; margin: 16px 0 4px;
+      border: 3px solid #E4F0EF; border-top-color: #0F5F5C; border-radius: 50%;
+      animation: spin .9s linear infinite;
+    }
+    #splash .msg { font-size: 15px; color: #5B6666; }
+    #splash .en { font-size: 13px; color: #8A9494; }
+    #splash .slow {
+      margin-top: 20px; max-width: 320px; padding: 12px 14px; border-radius: 12px;
+      background: #FFF3E0; color: #7A3E00; font-size: 14px; line-height: 1.6;
+    }
+    #splash .slow .en { color: #A35200; margin-top: 4px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #splash .spinner { animation-duration: 3s; } }
   </style>
 </head>
 <body>
+  <div id="splash" role="status" aria-live="polite">
+    <img src="icons/Icon-192.png" alt="">
+    <div class="name">حاسبة سوء التغذية</div>
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="msg">جاري تحميل التطبيق…</div>
+    <div class="en" lang="en" dir="ltr">Loading…</div>
+    <div class="slow" id="splash-slow" hidden>
+      <div>أول تحميل يحتاج إنترنت وقد يستغرق وقتاً. تأكد من الاتصال.</div>
+      <div class="en" lang="en" dir="ltr">The first load needs internet and may take a while. Check your connection.</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var splash = document.getElementById('splash');
+      var slow = setTimeout(function () {
+        document.getElementById('splash-slow').hidden = false;
+      }, 15000);
+      window.addEventListener('flutter-first-frame', function () {
+        clearTimeout(slow);
+        splash.classList.add('done');
+        setTimeout(function () { splash.remove(); }, 400);
+      }, { once: true });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
   <script>
     // Offline support: sw.js keeps a copy of every app file on the device.

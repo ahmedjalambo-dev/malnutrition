@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Logo background (the app's primary teal). -->
+    <color name="ic_launcher_background">#0F5F5C</color>
+    <!-- The app's background: launch screen matches the first Flutter frame. -->
+    <color name="splash_background">#F6F7F7</color>
+</resources>

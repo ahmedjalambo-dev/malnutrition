@@ -172,6 +172,40 @@ class AppStrings {
   String get newChild => _t('طفل جديد', 'New child');
   String get editDetails => _t('تعديل البيانات', 'Edit details');
 
+  // ---- Add to Home Screen guide (web, iPhone) ----
+  String get installHow => _t('طريقة التثبيت', 'How to install');
+  String get guideTitle =>
+      _t('ثبّت التطبيق على شاشتك الرئيسية', 'Add the app to your Home Screen');
+  String get guideSubtitle => _t('ليعمل بدون إنترنت، مثل أي تطبيق.',
+      'So it works without internet, like any other app.');
+  String get guideStepSafari =>
+      _t('افتح هذا الرابط في Safari', 'Open this link in Safari');
+  String get guideStepSafariHint => _t(
+      'الإضافة إلى الشاشة الرئيسية تعمل من Safari. انسخ الرابط والصقه هناك.',
+      'Adding to the Home Screen works from Safari. Copy the link and paste it there.');
+  String get guideStepShare => _t('اضغط زر «مشاركة» أسفل الشاشة',
+      'Tap the Share button at the bottom of the screen');
+  String get guideStepShareHint => _t(
+      'في iOS 26: اضغط زر ••• أولاً، ثم «مشاركة».',
+      'On iOS 26: tap the ••• button first, then Share.');
+  String get guideStepAdd => _t('اختر «إضافة إلى الشاشة الرئيسية»',
+      'Choose "Add to Home Screen"');
+  String get guideStepAddHint => _t('مرّر القائمة للأسفل إن لم تجده.',
+      'Scroll down the list if you do not see it.');
+  String get guideStepOpen => _t('اضغط «إضافة»، ثم افتح التطبيق من أيقونته',
+      'Tap "Add", then open the app from its icon');
+  String get guideStepOpenHint => _t(
+      'افتحه أول مرة وأنت متصل بالإنترنت حتى تُحفظ ملفاته.',
+      'Open it the first time while online so its files are saved.');
+  String get guideDone => _t('بعدها يعمل بدون إنترنت، حتى في وضع الطيران.',
+      'After that it works without internet, even in airplane mode.');
+  String get guideGotIt => _t('فهمت', 'Got it');
+  String get installReminder => _t(
+      'أضف التطبيق للشاشة الرئيسية ليعمل بدون إنترنت.',
+      'Add the app to your Home Screen so it works offline.');
+  String get installReminderHow => _t('كيف؟', 'How?');
+  String get close => _t('إغلاق', 'Close');
+
   /// Full category name, e.g. "سوء تغذية حاد متوسط (MAM)".
   String status(NutritionStatus s) => switch (s) {
         NutritionStatus.sam =>

@@ -30,7 +30,9 @@ not in this repository. Rules for working on the code are in
   including the decisions still waiting for the nutrition team.
 - `lib/` – the Flutter app (UI only, no clinical logic).
 - `web/` – web shell and the offline service worker (`sw.js`).
-- `tool/` – release build scripts.
+- `tool/` – release build scripts and the logo generator (`make_icons.py`).
+- `lib/install/` – web only: detects iPhone Safari for the
+  "Add to Home Screen" guide.
 
 ## Commands
 

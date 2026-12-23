@@ -7,6 +7,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/selectors.dart';
+import '../install/install_info.dart';
+import 'install_guide_screen.dart';
 import 'result_screen.dart';
 
 /// An error message that follows the current language.
@@ -19,11 +21,19 @@ class InputScreen extends StatefulWidget {
   /// Pre-filled date of birth (tests only).
   final DateTime? initialBirthDate;
 
+  /// Web on iPhone: shows the "how to install" button while not installed.
+  final InstallInfo install;
+
+  /// Show the small "add to Home Screen" bar (later visits, not installed).
+  final bool showInstallReminder;
+
   const InputScreen({
     super.key,
     required this.calculator,
     this.clock = DateTime.now,
     this.initialBirthDate,
+    this.install = InstallInfo.none,
+    this.showInstallReminder = false,
   });
 
   @override
@@ -50,6 +60,7 @@ class _InputScreenState extends State<InputScreen> {
   late DateTime _measure;
   Oedema _oedema = Oedema.none;
   bool _clothes = false;
+  bool _reminderClosed = false;
 
   Msg? _sexErr, _birthErr, _weightErr, _heightErr, _muacErr;
 
@@ -303,7 +314,17 @@ class _InputScreenState extends State<InputScreen> {
             Text(s.appSubtitle, style: t.bodySmall),
           ],
         ),
-        actions: const [LanguageButton()],
+        actions: [
+          if (widget.install.showIosGuide)
+            IconButton(
+              key: const Key('installButton'),
+              tooltip: s.installHow,
+              onPressed: _openGuide,
+              icon: const Icon(Icons.install_mobile_outlined,
+                  color: AppColors.primary),
+            ),
+          const LanguageButton(),
+        ],
       ),
       bottomNavigationBar: BottomActionBar(children: [
         Expanded(
@@ -335,6 +356,8 @@ class _InputScreenState extends State<InputScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.showInstallReminder && !_reminderClosed)
+                    _installReminder(s),
                   _childSection(s, ageProblem),
                   _measurementsSection(s),
                   _clinicalSection(s),
@@ -347,6 +370,44 @@ class _InputScreenState extends State<InputScreen> {
       ),
     );
   }
+
+  void _openGuide() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (c) => InstallGuideScreen(
+        isSafari: widget.install.isSafari,
+        onDone: () => Navigator.of(c).pop(),
+      ),
+    ));
+  }
+
+  Widget _installReminder(AppStrings s) => Container(
+        key: const Key('installReminder'),
+        margin: const EdgeInsets.only(bottom: Space.lg),
+        padding: const EdgeInsetsDirectional.fromSTEB(Space.md, Space.xs, Space.xs, Space.xs),
+        decoration: BoxDecoration(
+          color: AppColors.primaryTint,
+          borderRadius: BorderRadius.circular(Radii.field),
+        ),
+        child: Row(children: [
+          const Icon(Icons.install_mobile_outlined, size: 20, color: AppColors.primary),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: Text(s.installReminder,
+                style: const TextStyle(fontSize: 13.5, height: 1.45, color: AppColors.text)),
+          ),
+          TextButton(
+            key: const Key('installReminderHow'),
+            onPressed: _openGuide,
+            child: Text(s.installReminderHow),
+          ),
+          IconButton(
+            key: const Key('installReminderClose'),
+            tooltip: s.close,
+            onPressed: () => setState(() => _reminderClosed = true),
+            icon: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
+          ),
+        ]),
+      );
 
   Widget _childSection(AppStrings s, Msg? ageProblem) {
     final ageOk = ageProblem == null;

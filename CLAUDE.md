@@ -55,6 +55,9 @@ If code, comments or anything else disagrees with the PDF, the PDF wins.
   CDN); `web/sw.js` saves every file on first open; the script fills its file
   list and fails if an external address appears. Internet is needed only
   for the first install and updates.
+- `python -I tool/make_icons.py generate`: redraws the logo (measuring tape)
+  into every Android/web icon size and `assets/brand/logo.png`;
+  `preview <out.png>` renders a review sheet first.
 
 ## Open decisions (waiting for the nutrition team)
 

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:malnutrition_zscore/malnutrition_calculator.dart';
 
+import 'install/install_info.dart';
 import 'l10n/strings.dart';
 import 'screens/input_screen.dart';
+import 'screens/install_guide_screen.dart';
 import 'licenses.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -24,10 +26,18 @@ class MalnutritionApp extends StatefulWidget {
   /// Used by tests to fix "today".
   final DateTime Function() clock;
 
+  /// Device/browser facts for the web "Add to Home Screen" guide, and where
+  /// "guide seen" is remembered. Defaults read the real browser (web) or
+  /// turn the guide off (Android).
+  final InstallInfo? install;
+  final InstallStore? installStore;
+
   const MalnutritionApp({
     super.key,
     this.loader = loadCalculator,
     this.clock = DateTime.now,
+    this.install,
+    this.installStore,
   });
 
   @override
@@ -38,11 +48,15 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
   // Always starts in Arabic; the choice is not saved (nothing is stored).
   Locale _locale = const Locale('ar');
   late final Future<MalnutritionCalculator> _calculator;
+  late final InstallInfo _install;
+  late final InstallStore _installStore;
 
   @override
   void initState() {
     super.initState();
     _calculator = widget.loader();
+    _install = widget.install ?? detectInstallInfo();
+    _installStore = widget.installStore ?? createInstallStore();
   }
 
   void _toggle() => setState(
@@ -67,7 +81,12 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
         builder: (context, snap) {
           final s = AppStrings.of(context);
           if (snap.hasData) {
-            return InputScreen(calculator: snap.data!, clock: widget.clock);
+            return _AppHome(
+              calculator: snap.data!,
+              clock: widget.clock,
+              install: _install,
+              store: _installStore,
+            );
           }
           return Scaffold(
             body: SafeArea(
@@ -121,6 +140,59 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
           );
         },
       ),
+    );
+  }
+}
+
+/// First screen after loading: on iPhone in a browser, the install guide the
+/// first time; afterwards the input screen (with a reminder bar while the app
+/// is still not installed).
+class _AppHome extends StatefulWidget {
+  final MalnutritionCalculator calculator;
+  final DateTime Function() clock;
+  final InstallInfo install;
+  final InstallStore store;
+
+  const _AppHome({
+    required this.calculator,
+    required this.clock,
+    required this.install,
+    required this.store,
+  });
+
+  @override
+  State<_AppHome> createState() => _AppHomeState();
+}
+
+class _AppHomeState extends State<_AppHome> {
+  late bool _showGuide;
+  late final bool _remind;
+
+  @override
+  void initState() {
+    super.initState();
+    final due = widget.install.showIosGuide;
+    _showGuide = due && !widget.store.guideSeen;
+    // The reminder is for later visits, not right after the guide.
+    _remind = due && widget.store.guideSeen;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_showGuide) {
+      return InstallGuideScreen(
+        isSafari: widget.install.isSafari,
+        onDone: () {
+          widget.store.markGuideSeen();
+          setState(() => _showGuide = false);
+        },
+      );
+    }
+    return InputScreen(
+      calculator: widget.calculator,
+      clock: widget.clock,
+      install: widget.install,
+      showInstallReminder: _remind,
     );
   }
 }
