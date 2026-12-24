@@ -74,11 +74,25 @@ no Cloudflare and no second repository).
 - `powershell -ExecutionPolicy Bypass -File tool\build_web.ps1 [-BaseHref /path/]`:
   offline web version (PWA) for iPhone "Add to Home Screen". Output
   `build/web`, upload as-is to a static HTTPS host. The engine is bundled (no
-  CDN); `web/sw.js` saves every file on first open, one by one, so a dropped
+  CDN); `web/sw.js` saves the files on first open, one by one, so a dropped
   download continues instead of starting again; the script fills its file
   list (with SHA-256 and sizes) and fails if an external address appears.
-  `web/index.html` shows the progress and starts the app when all is saved. Internet is needed only
-  for the first install and updates.
+  `web/index.html` shows the progress and starts the app when all required
+  files are saved. Internet is needed only for the first install and updates.
+  - `canvaskit.wasm` and `main.dart.js` are also published in 512 KB parts
+    (`*.part-000.wasm`, `*.part-000.js`). `sw.js` downloads the parts, checks
+    and saves each one, then joins them. Keep the originals published too:
+    browsers without a service worker (private browsing) use them. The parts
+    must keep the file extension, or GitHub Pages sends them uncompressed.
+  - Files the app opens without (`OPTIONAL` in `sw.js`: NOTICES, OFL.txt,
+    `icons/`, favicon, manifest) are fetched quietly after the first frame and
+    are not in the progress total.
+  - On iPhone/iPad in a browser with nothing saved yet, `web/index.html`
+    shows the "Add to Home Screen" guide before the download. Its texts,
+    browser rules and "seen" flag are copies of `lib/l10n/strings.dart` and
+    `lib/install/`; `test/install_guide_test.dart` fails if they differ.
+  - The unused Font Awesome "Regular" font is removed from the build; it stays
+    by itself if an icon ever uses it.
 - `node tool/sw_test.mjs`: tests of `web/sw.js` (also run before publishing)
 - `python -I tool/subset_fonts.py check`: every character the app uses is in
   the bundled fonts; run it after adding text with new symbols (Inter is cut

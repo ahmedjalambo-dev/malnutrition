@@ -48,6 +48,7 @@
       font-weight: 500; font-size: 15px; line-height: 1.5;
       transition: opacity .35s ease;
     }
+    #splash[hidden] { display: none; }
     #splash.done { opacity: 0; pointer-events: none; }
     #splash [lang] { display: block; }
     /* The nurse's saved language only; both when none is saved yet. */
@@ -93,12 +94,51 @@
       #splash .fill { transition: none; }
       #splash[data-state="open"] .fill { animation-duration: 4s; }
     }
+
+    /* iPhone: "Add to Home Screen" guide, before anything is downloaded.
+       Looks like lib/screens/install_guide_screen.dart. */
+    #guide {
+      position: fixed; inset: 0; z-index: 20; box-sizing: border-box; overflow: auto;
+      padding: 12px 16px; padding-bottom: calc(24px + env(safe-area-inset-bottom));
+      background: #F6F7F7; color: #1B2424;
+      font-family: 'Inter', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+      font-weight: 500; font-size: 16px; line-height: 1.45;
+    }
+    #guide[hidden], #guide [hidden] { display: none !important; }
+    #guide[data-lang="en"] [lang="ar"], #guide[data-lang="ar"] [lang="en"] { display: none; }
+    #guide .page { max-width: 480px; margin: 0 auto; }
+    #guide .top { display: flex; justify-content: space-between; align-items: center; min-height: 48px; font-size: 18px; }
+    #guide .logo { display: block; width: 84px; height: 84px; margin: 8px auto 16px; border-radius: 20px; }
+    #guide h1 { margin: 0; font-size: 22px; line-height: 1.4; font-weight: 500; text-align: center; }
+    #guide .subtitle { margin: 4px 0 20px; text-align: center; color: #5B6666; }
+    #guide ol { margin: 0; padding: 0 16px; list-style: none; border: 1px solid #E1E4E4; border-radius: 16px; background: #fff; }
+    #guide li { display: flex; align-items: flex-start; gap: 12px; padding: 16px 0; }
+    #guide li:not([hidden]) + li { border-top: 1px solid #E1E4E4; }
+    #guide .number {
+      flex: none; width: 32px; height: 32px; border-radius: 50%; background: #0F5F5C; color: #fff;
+      font-size: 15px; line-height: 32px; text-align: center;
+    }
+    #guide .text { flex: 1; }
+    #guide .small { margin-top: 2px; font-size: 14px; line-height: 1.5; color: #5B6666; }
+    #guide li svg {
+      flex: none; box-sizing: border-box; width: 40px; height: 40px; padding: 8px; border-radius: 10px; background: #E4F0EF;
+      fill: none; stroke: #0F5F5C; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    #guide .after { margin: 16px 0; padding: 14px; border-radius: 12px; background: #E8F5EC; color: #1E7A3C; font-size: 15px; }
+    #guide button { font: inherit; cursor: pointer; }
+    #guide button:focus-visible { outline: 3px solid #7FB5B2; outline-offset: 2px; }
+    #guide .language { min-width: 52px; min-height: 44px; border: 1px solid #C9CFCF; border-radius: 22px; background: #fff; color: #0F5F5C; font-size: 15px; }
+    #guide .wide { display: block; width: 100%; min-height: 48px; margin-top: 12px; padding: 8px 20px; border: 1px solid #0F5F5C; border-radius: 12px; }
+    #guide .filled { background: #0F5F5C; color: #fff; }
+    #guide .outlined { background: #fff; color: #0F5F5C; }
+    #guide .address { margin-top: 8px; font-size: 14px; text-align: center; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
   </style>
   <noscript><style>#splash .status { display: none; }</style></noscript>
 </head>
 <body>
   <div id="splash" data-state="open">
-    <img src="icons/Icon-192.png" alt="">
+    <!-- The icon is saved only after the first opening; the logo always is. -->
+    <img src="icons/Icon-192.png" alt="" onerror="this.onerror = null; this.src = 'assets/assets/brand/logo.png'">
     <div class="name"><span lang="en">Malnutrition calculator</span><span lang="ar" dir="rtl">حاسبة سوء التغذية</span></div>
     <div class="status">
       <div class="bar" id="splash-bar" role="progressbar" aria-label="Loading / تحميل"><div class="fill" id="splash-fill"></div></div>
@@ -125,10 +165,62 @@
     </div>
   </div>
 
+  <!-- Texts as in lib/l10n/strings.dart (checked by test/install_guide_test.dart). -->
+  <div id="guide" hidden>
+    <div class="page">
+      <div class="top">
+        <span><span lang="en">How to install</span><span lang="ar">طريقة التثبيت</span></span>
+        <button type="button" class="language" id="guide-language"><span lang="en" aria-label="العربية">ع</span><span lang="ar" aria-label="English">EN</span></button>
+      </div>
+      <img class="logo" alt="">
+      <h1><span lang="en">Add the app to your Home Screen</span><span lang="ar">ثبّت التطبيق على شاشتك الرئيسية</span></h1>
+      <div class="subtitle"><span lang="en">So it works without internet, like any other app.</span><span lang="ar">ليعمل بدون إنترنت، مثل أي تطبيق.</span></div>
+      <ol>
+        <li id="guide-safari" hidden>
+          <span class="number"></span>
+          <div class="text">
+            <div><span lang="en">Open this link in Safari</span><span lang="ar">افتح هذا الرابط في Safari</span></div>
+            <div class="small"><span lang="en">Adding to the Home Screen works from Safari. Copy the link and paste it there.</span><span lang="ar">الإضافة إلى الشاشة الرئيسية تعمل من Safari. انسخ الرابط والصقه هناك.</span></div>
+            <button type="button" class="wide filled" id="guide-copy"><span lang="en">Copy the link</span><span lang="ar">نسخ الرابط</span></button>
+            <div class="address" id="guide-address" dir="ltr" hidden></div>
+          </div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+        </li>
+        <li>
+          <span class="number"></span>
+          <div class="text">
+            <div><span lang="en">Tap the Share button at the bottom of the screen</span><span lang="ar">اضغط زر «مشاركة» أسفل الشاشة</span></div>
+            <div class="small"><span lang="en">On iOS 26: tap the ••• button first, then Share.</span><span lang="ar">في iOS 26: اضغط زر ••• أولاً، ثم «مشاركة».</span></div>
+          </div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2.5M8 6l4-3.5L16 6M8 10H5v11.5h14V10h-3"/></svg>
+        </li>
+        <li>
+          <span class="number"></span>
+          <div class="text">
+            <div><span lang="en">Choose "Add to Home Screen"</span><span lang="ar">اختر «إضافة إلى الشاشة الرئيسية»</span></div>
+            <div class="small"><span lang="en">Scroll down the list if you do not see it.</span><span lang="ar">مرّر القائمة للأسفل إن لم تجده.</span></div>
+          </div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M12 8v8M8 12h8"/></svg>
+        </li>
+        <li>
+          <span class="number"></span>
+          <div class="text">
+            <div><span lang="en">Tap "Add", then open the app from its icon</span><span lang="ar">اضغط «إضافة»، ثم افتح التطبيق من أيقونته</span></div>
+            <div class="small"><span lang="en">Open it the first time while online so its files are saved.</span><span lang="ar">افتحه أول مرة وأنت متصل بالإنترنت حتى تُحفظ ملفاته.</span></div>
+          </div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+        </li>
+      </ol>
+      <div class="after"><span lang="en">After that it works without internet, even in airplane mode.</span><span lang="ar">بعدها يعمل بدون إنترنت، حتى في وضع الطيران.</span></div>
+      <button type="button" class="wide outlined" id="guide-continue"><span lang="en">Continue in the browser</span><span lang="ar">المتابعة في المتصفح</span></button>
+    </div>
+  </div>
+
   <script>
     // Loading screen and offline copy. sw.js keeps every app file on the
     // device. First opening: save the files (with real progress), then start
-    // the app, so an app that opened also works offline. Later openings: start
+    // the app, so an app that opened also works offline. On iPhone in a browser
+    // the "Add to Home Screen" guide comes before that. Later openings: start
     // from the saved files at once. Where saving is not possible (private
     // browsing, `flutter run`), the app starts directly from the network.
     (function () {
@@ -144,12 +236,15 @@
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const within = (promise, ms) => Promise.race([promise, wait(ms)]);
 
+      let language = null; // null: none chosen yet, the splash shows both
+      function useLanguage(lang) {
+        language = lang;
+        splash.dataset.lang = lang;
+        document.documentElement.lang = lang;
+      }
       try {
         const lang = localStorage.getItem('malnutrition.language');
-        if (lang === 'ar' || lang === 'en') {
-          splash.dataset.lang = lang;
-          document.documentElement.lang = lang;
-        }
+        if (lang === 'ar' || lang === 'en') useLanguage(lang);
       } catch (_) {}
 
       const show = (state) => {
@@ -181,6 +276,110 @@
         script.onerror = () => show('stuck');
         document.body.append(script);
         if (sw) within(opened, 8000).then(watchForUpdates);
+      }
+
+      // The app is open: now save the files it did not wait for (licences,
+      // icons). Asked on every opening, so a failed try is repeated.
+      opened.then(async () => {
+        const reg = sw && await within(sw.getRegistration(), 1500);
+        if (reg && reg.active) reg.active.postMessage({ type: 'optional' });
+      }).catch(() => {});
+
+      // ---- iPhone: "Add to Home Screen" guide ----
+
+      // The Home Screen app has its own storage and downloads the files itself,
+      // so on iPhone in a browser the guide comes before the download. Same
+      // rules and the same "seen" flag as lib/install/, so the app does not
+      // show its guide again.
+      const GUIDE_SEEN = 'malnutrition.installGuideSeen';
+
+      function guideBrowser() {
+        const ua = navigator.userAgent;
+        const ios = /iPhone|iPad|iPod/.test(ua) ||
+          (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+        let standalone = false;
+        try {
+          standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+        } catch (_) {}
+        if (!ios || standalone) return null;
+        const other = /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|YaBrowser/.test(ua);
+        return ua.includes('Safari') && !other ? 'safari' : 'other';
+      }
+
+      async function nothingSaved() {
+        try {
+          return !(await caches.keys()).some((key) => key.startsWith('malnutrition-'));
+        } catch (_) {
+          return true; // no storage here
+        }
+      }
+
+      async function copyLink() {
+        const link = location.href.split('#')[0];
+        try {
+          await navigator.clipboard.writeText(link);
+          return true;
+        } catch (_) {}
+        // Older browsers and in-app browsers.
+        const field = document.createElement('textarea');
+        field.value = link;
+        field.readOnly = true;
+        field.style.cssText = 'position: fixed; opacity: 0;';
+        document.body.append(field);
+        field.select();
+        field.setSelectionRange(0, link.length);
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch (_) {}
+        field.remove();
+        return copied;
+      }
+
+      // Resolves when the nurse chooses to go on in the browser.
+      async function installGuide() {
+        const browser = guideBrowser();
+        if (!browser) return;
+        try {
+          if (localStorage.getItem(GUIDE_SEEN) === '1') return;
+        } catch (_) {}
+        if (!await nothingSaved()) return;
+
+        const guide = $('guide');
+        const speak = (lang) => {
+          guide.dataset.lang = lang;
+          guide.lang = lang;
+          guide.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        };
+        speak(language || 'en'); // English by default, like the app
+        $('guide-language').onclick = () => {
+          const next = guide.dataset.lang === 'ar' ? 'en' : 'ar';
+          speak(next);
+          useLanguage(next);
+          try { localStorage.setItem('malnutrition.language', next); } catch (_) {}
+        };
+        guide.querySelector('.logo').src = 'icons/Icon-192.png';
+        if (browser === 'other') {
+          $('guide-safari').hidden = false;
+          $('guide-copy').onclick = async () => {
+            if (await copyLink()) {
+              const [en, ar] = $('guide-copy').children;
+              en.textContent = 'Link copied. Paste it in Safari.';
+              ar.textContent = 'تم نسخ الرابط. الصقه في Safari.';
+            } else {
+              // Copying is blocked: show the address to copy by hand.
+              $('guide-address').textContent = location.href.split('#')[0];
+              $('guide-address').hidden = false;
+            }
+          };
+        }
+        guide.querySelectorAll('li:not([hidden]) .number').forEach((number, i) => {
+          number.textContent = i + 1;
+        });
+        splash.hidden = true;
+        guide.hidden = false;
+        await new Promise((resolve) => { $('guide-continue').onclick = resolve; });
+        try { localStorage.setItem(GUIDE_SEEN, '1'); } catch (_) {}
+        splash.hidden = false;
+        guide.remove();
       }
 
       // ---- Progress ----
@@ -360,6 +559,7 @@
       }
 
       async function open() {
+        await installGuide().catch(() => {});
         if (!sw) return;
         const reg = await within(sw.getRegistration(), 1500);
         if (!reg || !reg.active) return firstInstall();

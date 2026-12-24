@@ -10,7 +10,6 @@ const source = readFileSync(new URL('../web/sw.js', import.meta.url), 'utf8');
 const SCOPE = 'https://nurses.test/app/';
 const url = (path) => new URL(path, SCOPE).href;
 const sha = (text) => createHash('sha256').update(text).digest('hex');
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 const V1 = {
   'index.html': '<html>one</html>',
@@ -20,6 +19,28 @@ const V1 = {
   'NOTICES': 'licences',
 };
 const V2 = { ...V1, 'index.html': '<html>two</html>', 'main.dart.js': 'code two '.repeat(500) };
+// What the first opening waits for.
+const REQUIRED = Object.keys(V1).filter((path) => path !== 'NOTICES');
+
+// Large files in parts, as tool/build_web.ps1 makes them.
+const PART = 4096;
+function partsOf(path, body) {
+  const dot = path.lastIndexOf('.');
+  const parts = {};
+  for (let i = 0; i * PART < body.length; i++) {
+    parts[`${path.slice(0, dot)}.part-${String(i).padStart(3, '0')}${path.slice(dot)}`] = body.slice(i * PART, (i + 1) * PART);
+  }
+  return parts;
+}
+const SPLIT = ['engine.wasm', 'main.dart.js'];
+const BIG1 = {
+  ...V1,
+  'engine.wasm': Array.from({ length: 5000 }, (_, i) => `engine ${i} `).join(''),
+  'main.dart.js': Array.from({ length: 1500 }, (_, i) => `one ${i} `).join(''),
+};
+const BIG2 = { ...BIG1, 'index.html': '<html>two</html>', 'main.dart.js': Array.from({ length: 1500 }, (_, i) => `two ${i} `).join('') };
+const partNames = (files, path) => Object.keys(partsOf(path, files[path]));
+const withParts = (files) => Object.assign({}, files, ...SPLIT.map((path) => partsOf(path, files[path])));
 
 class FakeCache {
   constructor(order) { this.items = new Map(); this.order = order; }
@@ -34,6 +55,7 @@ class FakeCache {
     const item = this.items.get(key);
     return item && new Response(item.body, { headers: item.type ? { 'Content-Type': item.type } : {} });
   }
+  async delete(key) { return this.items.delete(key); }
   async keys() { return [...this.items.keys()].map((u) => ({ url: u })); }
 }
 
@@ -65,9 +87,18 @@ class Phone {
       : new Response(body, { headers: { 'Content-Type': 'text/test' } });
   }
 
-  /** Loads sw.js, filled as tool/build_web.ps1 does. */
-  worker(version, files) {
-    const list = Object.entries(files).map(([p, body]) => [p, sha(body), body.length, Math.ceil(body.length / 3)]);
+  /** Loads sw.js, filled as tool/build_web.ps1 does. split: files in parts. */
+  worker(version, files, split = []) {
+    const entry = ([p, body]) => [p, sha(body), body.length, Math.ceil(body.length / 3)];
+    const list = Object.entries(files).map(([path, body]) => {
+      const file = entry([path, body]);
+      if (split.includes(path)) {
+        const parts = Object.entries(partsOf(path, body)).map(entry);
+        file[3] = parts.reduce((sum, part) => sum + part[3], 0);
+        file.push(parts);
+      }
+      return file;
+    });
     const code = source.replace('__CACHE_VERSION__', version).replace('__PRECACHE__', () => JSON.stringify(list));
     const handlers = {};
     const worker = { skipped: false, claimed: false };
@@ -113,9 +144,9 @@ class Phone {
     return worker;
   }
 
-  async installed(version, files) {
-    this.server = files;
-    const worker = this.worker(version, files);
+  async installed(version, files, split = []) {
+    this.server = split.length > 0 ? withParts(files) : files;
+    const worker = this.worker(version, files, split);
     await worker.install();
     await worker.activate();
     this.fetched.length = 0;
@@ -131,13 +162,13 @@ class Phone {
 const progress = (phone) => phone.messages.filter((m) => m.type === 'malnutrition-progress');
 const failures = (phone) => phone.messages.filter((m) => m.type === 'malnutrition-failed').map((m) => m.reason);
 
-test('first install saves everything, with progress up to 100%, then works offline', async () => {
+test('first install saves every required file, with progress up to 100%, then works offline', async () => {
   const phone = new Phone();
   phone.server = V1;
   const worker = phone.worker('v1', V1);
   await worker.install();
   await worker.activate();
-  assert.deepEqual(phone.savedIn('malnutrition-app-v1'), [...Object.keys(V1), '__complete__'].sort());
+  assert.deepEqual(phone.savedIn('malnutrition-app-v1'), [...REQUIRED, '__complete__'].sort());
   const steps = progress(phone);
   assert.equal(steps[0].done, 0);
   assert.equal(steps.at(-1).done, steps.at(-1).total);
@@ -145,7 +176,7 @@ test('first install saves everything, with progress up to 100%, then works offli
 
   phone.online = false;
   assert.deepEqual({ ...await worker.ask('check') }, { complete: true });
-  for (const [path, body] of Object.entries(V1)) assert.equal(await worker.get(path), body);
+  for (const path of REQUIRED) assert.equal(await worker.get(path), V1[path]);
   assert.equal(await worker.get('', 'navigate'), V1['index.html']);
   assert.equal(await worker.get('?source=icon', 'navigate'), V1['index.html']);
   assert.equal(await worker.get('font.ttf?v=1'), V1['font.ttf']);
@@ -164,13 +195,13 @@ test('interrupted install keeps finished files and continues with the rest', asy
   await assert.rejects(phone.worker('v1', V1).install());
   assert.deepEqual(failures(phone), ['network']);
   const kept = phone.savedIn('malnutrition-app-v1');
-  assert.ok(kept.length >= 3 && !kept.includes('engine.wasm') && !kept.includes('__complete__'));
+  assert.ok(kept.length >= 2 && !kept.includes('engine.wasm') && !kept.includes('__complete__'));
 
   phone.intercept = null;
   phone.fetched.length = 0;
   phone.messages.length = 0;
   await phone.worker('v1', V1).install();
-  assert.deepEqual(phone.fetched.sort(), Object.keys(V1).filter((p) => !kept.includes(p)).sort());
+  assert.deepEqual(phone.fetched.sort(), REQUIRED.filter((p) => !kept.includes(p)).sort());
   assert.ok(progress(phone)[0].done > 0, 'progress continues, not from zero');
 });
 
@@ -296,13 +327,193 @@ test('a missing file is noticed and only that file is downloaded', async () => {
   assert.equal((await worker.ask('check')).complete, true);
 });
 
-test('a missing licence file does not keep the app from opening', async () => {
+// ---- Large files in parts ----
+
+test('large files are downloaded in parts and joined', async () => {
   const phone = new Phone();
-  const worker = await phone.installed('v1', V1);
-  phone.cache('malnutrition-app-v1').items.delete(url('NOTICES'));
+  phone.server = withParts(BIG1);
+  const worker = phone.worker('v1', BIG1, SPLIT);
+  await worker.install();
+  await worker.activate();
+  for (const path of SPLIT) assert.ok(!phone.fetched.includes(path), `${path} itself is not downloaded`);
+  // The parts are gone, the whole files are there.
+  assert.deepEqual(phone.savedIn('malnutrition-app-v1'), [...REQUIRED, '__complete__'].sort());
+  const cache = phone.cache('malnutrition-app-v1');
+  for (const [path, type] of [['engine.wasm', 'application/wasm'], ['main.dart.js', 'text/javascript']]) {
+    const saved = await cache.match(url(path));
+    assert.equal(saved.headers.get('Content-Type'), type);
+    assert.equal(sha(Buffer.from(await saved.arrayBuffer())), sha(BIG1[path]));
+  }
+  const last = progress(phone).at(-1);
+  assert.equal(last.done, last.total);
+});
+
+test('a drop in a large file: only the missing parts are downloaded, progress continues', async () => {
+  const names = partNames(BIG1, 'engine.wasm');
+  assert.ok(names.length > 8);
+  const phone = new Phone();
+  phone.server = withParts(BIG1);
+  // The connection is lost for good once half the engine has arrived.
+  let left = 6;
+  phone.intercept = (path) => {
+    if (names.includes(path) && left-- <= 0) throw new TypeError('connection lost');
+  };
+  await assert.rejects(phone.worker('v1', BIG1, SPLIT).install());
+  assert.deepEqual(failures(phone), ['network']);
+  const kept = phone.savedIn('malnutrition-app-v1');
+  assert.equal(kept.filter((path) => names.includes(path)).length, 6);
+  const cache = phone.cache('malnutrition-app-v1');
+  let savedBytes = 0;
+  for (const path of kept) savedBytes += Math.ceil((await (await cache.match(url(path))).arrayBuffer()).byteLength / 3);
+
+  // The app is closed and opened again: a new worker, the same disk.
+  phone.intercept = null;
+  phone.fetched.length = 0;
+  phone.messages.length = 0;
+  const worker = phone.worker('v1', BIG1, SPLIT);
+  await worker.install();
+  const all = [...REQUIRED.filter((path) => !SPLIT.includes(path)), ...SPLIT.flatMap((path) => partNames(BIG1, path))];
+  assert.deepEqual(phone.fetched.sort(), all.filter((path) => !kept.includes(path)).sort());
+  assert.equal(progress(phone)[0].done, savedBytes, 'saved parts count from the start');
+  assert.equal(await worker.get('engine.wasm'), BIG1['engine.wasm']);
+});
+
+test('a part damaged on the way is downloaded again', async () => {
+  const [, second] = partNames(BIG1, 'engine.wasm');
+  const phone = new Phone();
+  phone.server = withParts(BIG1);
+  phone.intercept = (path, mode) => path === second && mode !== 'reload' && new Response('damaged');
+  const worker = phone.worker('v1', BIG1, SPLIT);
+  await worker.install();
+  assert.equal(phone.fetched.filter((path) => path === second).length, 2);
+  assert.equal(await worker.get('engine.wasm'), BIG1['engine.wasm']);
+});
+
+test('a part damaged on the device is found when joining and downloaded again', async () => {
+  const names = partNames(BIG1, 'engine.wasm');
+  const phone = new Phone();
+  for (const [path, body] of Object.entries(partsOf('engine.wasm', BIG1['engine.wasm']))) {
+    await phone.cache('malnutrition-app-v1').put(url(path), new Response(path === names[2] ? 'damaged' : body));
+  }
+  phone.server = withParts(BIG1);
+  await assert.rejects(phone.worker('v1', BIG1, SPLIT).install());
+  assert.deepEqual(failures(phone), ['mismatch']); // the page tries again after some seconds
+  phone.fetched.length = 0;
+  const worker = phone.worker('v1', BIG1, SPLIT);
+  await worker.install();
+  assert.deepEqual(phone.fetched, [names[2]]);
+  assert.equal(await worker.get('engine.wasm'), BIG1['engine.wasm']);
+});
+
+test('closed between joining and deleting the parts: nothing is downloaded again', async () => {
+  const phone = new Phone();
+  phone.server = withParts(BIG1);
+  await phone.worker('v1', BIG1, SPLIT).install();
+  const cache = phone.cache('malnutrition-app-v1');
+  await cache.delete(url('__complete__'));
+  for (const [path, body] of Object.entries(partsOf('engine.wasm', BIG1['engine.wasm']))) {
+    await cache.put(url(path), new Response(body));
+  }
+  phone.fetched.length = 0;
+  await phone.worker('v1', BIG1, SPLIT).install();
+  assert.deepEqual(phone.fetched, []);
+  assert.deepEqual(phone.savedIn('malnutrition-app-v1'), [...REQUIRED, '__complete__'].sort());
+});
+
+test('an update copies the unchanged large file and downloads the parts of the changed one', async () => {
+  const phone = new Phone();
+  await phone.installed('v1', BIG1, SPLIT);
+  phone.server = withParts(BIG2);
+  const next = phone.worker('v2', BIG2, SPLIT);
+  await next.install();
+  assert.deepEqual(phone.fetched.sort(), ['index.html', ...partNames(BIG2, 'main.dart.js')].sort());
+  await next.activate();
+  phone.online = false;
+  assert.equal(await next.get('engine.wasm'), BIG2['engine.wasm']);
+  assert.equal(await next.get('main.dart.js'), BIG2['main.dart.js']);
+});
+
+test('parts of an unfinished version are used by the next version', async () => {
+  const names = partNames(BIG1, 'engine.wasm');
+  const phone = new Phone();
+  phone.server = withParts(BIG1);
+  phone.intercept = (path) => { if (path === names.at(-1)) throw new TypeError('connection lost'); };
+  await assert.rejects(phone.worker('v1', BIG1, SPLIT).install());
+  const kept = phone.savedIn('malnutrition-app-v1').filter((path) => names.includes(path));
+  assert.ok(kept.length > 0);
+  phone.intercept = null;
+  phone.server = withParts(BIG2);
+  phone.fetched.length = 0;
+  await phone.worker('v2', BIG2, SPLIT).install();
+  assert.deepEqual(phone.fetched.filter((path) => names.includes(path)).sort(), names.filter((path) => !kept.includes(path)));
+});
+
+test('from version 1.2.1: whole files are copied, it waits, and no optional file is lost', async () => {
+  // 1.2.1 saved everything whole, licences too, with the same marker.
+  const phone = new Phone();
+  const old = phone.cache('malnutrition-app-0123456789ab');
+  for (const [path, body] of [...Object.entries(BIG1), ['__complete__', '1']]) {
+    await old.put(url(path), new Response(body, { headers: { 'Content-Type': 'text/old' } }));
+  }
+  phone.active = {};
+  phone.server = withParts(BIG2);
+  const next = phone.worker('v2', BIG2, SPLIT);
+  await next.install();
+  assert.deepEqual(phone.fetched.sort(), ['index.html', ...partNames(BIG2, 'main.dart.js')].sort());
+  assert.equal(next.skipped, false, 'waits for the page to ask, as before');
+  await next.ask('activate');
+  assert.equal(next.skipped, true);
+  await next.activate();
+  assert.deepEqual([...phone.disk.keys()], ['malnutrition-app-v2']);
+  phone.online = false;
+  assert.equal((await next.ask('check')).complete, true);
+  for (const [path, body] of Object.entries(BIG2)) assert.equal(await next.get(path), body);
+});
+
+// ---- Files the app opens without ----
+
+test('optional files do not block opening; they are saved when the app asks', async () => {
+  const files = { ...V1, 'icons/Icon-512.png': 'icon', 'assets/x/OFL.txt': 'font licence', 'assets/brand/logo.png': 'logo' };
+  const optional = ['NOTICES', 'assets/x/OFL.txt', 'icons/Icon-512.png'];
+  const phone = new Phone();
+  const worker = await phone.installed('v1', files);
+  const saved = () => phone.savedIn('malnutrition-app-v1').filter((path) => optional.includes(path));
+  assert.deepEqual(saved(), []);
+  assert.ok(phone.savedIn('malnutrition-app-v1').includes('assets/brand/logo.png'), 'the logo is required');
   assert.equal((await worker.ask('check')).complete, true);
-  await settle();
-  assert.ok(phone.savedIn('malnutrition-app-v1').includes('NOTICES'));
+
+  // Offline: the app still opens, asking fails quietly.
+  phone.online = false;
+  await worker.ask('optional');
+  assert.equal((await worker.ask('check')).complete, true);
+  assert.equal(await worker.get('', 'navigate'), V1['index.html']);
+  assert.deepEqual(saved(), []);
+
+  // Next opening, online again.
+  phone.online = true;
+  phone.fetched.length = 0;
+  await worker.ask('optional');
+  assert.deepEqual(saved(), optional);
+  assert.deepEqual(phone.fetched.sort(), optional, 'nothing else is downloaded');
+  assert.deepEqual(phone.messages, [], 'no progress or failure is shown for them');
+});
+
+test('one optional file the server does not have does not stop the others', async () => {
+  const files = { 'NOTICES': 'licences', ...V1, 'icons/Icon-512.png': 'icon' };
+  const phone = new Phone();
+  const worker = await phone.installed('v1', files);
+  const { NOTICES, ...rest } = files;
+  phone.server = rest;
+  await worker.ask('optional');
+  assert.ok(phone.savedIn('malnutrition-app-v1').includes('icons/Icon-512.png'));
+});
+
+test('progress counts only the required files', async () => {
+  const phone = new Phone();
+  phone.server = V1;
+  await phone.worker('v1', V1).install();
+  const size = (path) => Math.ceil(V1[path].length / 3);
+  assert.equal(progress(phone)[0].total, REQUIRED.reduce((sum, path) => sum + size(path), 0));
 });
 
 test('other sites and non-GET requests are left alone', () => {

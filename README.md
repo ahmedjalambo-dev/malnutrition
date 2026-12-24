@@ -32,7 +32,8 @@ not in this repository. Rules for working on the code are in
 - `web/` – web shell and the offline service worker (`sw.js`).
 - `tool/` – release build scripts and the logo generator (`make_icons.py`).
 - `lib/install/` – web only: detects iPhone Safari for the
-  "Add to Home Screen" guide.
+  "Add to Home Screen" guide. On the first visit `web/index.html` shows the
+  same guide before anything is downloaded.
 
 ## Commands
 
@@ -47,6 +48,10 @@ powershell -ExecutionPolicy Bypass -File tool\build_release.ps1
 # Web (PWA): output in build/web
 powershell -ExecutionPolicy Bypass -File tool\build_web.ps1 -BaseHref /malnutrition/
 ```
+
+The first download (about 4 MB) continues after a dropped connection: the two
+large files are saved in small parts (`web/sw.js`), and licences and icons are
+fetched after the app has opened.
 
 Every push to `main` runs all tests and, if they pass, publishes the web
 version to GitHub Pages (`.github/workflows/pages.yml`).

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malnutrition/install/install_info.dart';
@@ -54,6 +56,46 @@ void main() {
       expect(browser(macSafari, touch: 0).showIosGuide, isFalse);
       expect(browser(androidChrome, touch: 5).showIosGuide, isFalse);
       expect(InstallInfo.none.showIosGuide, isFalse);
+    });
+  });
+
+  // On iPhone the guide is shown by web/index.html before the download, so
+  // its texts, rules and "seen" flag must stay the same as the app's.
+  group('guide in web/index.html', () {
+    final html = File('web/index.html').readAsStringSync();
+
+    test('same texts, Arabic and English', () {
+      for (final s in [ar, en]) {
+        final lang = identical(s, ar) ? 'ar' : 'en';
+        for (final text in [
+          s.installHow,
+          s.guideTitle,
+          s.guideSubtitle,
+          s.guideStepSafari,
+          s.guideStepSafariHint,
+          s.guideStepShare,
+          s.guideStepShareHint,
+          s.guideStepAdd,
+          s.guideStepAddHint,
+          s.guideStepOpen,
+          s.guideStepOpenHint,
+          s.guideDone,
+        ]) {
+          expect(html, contains('<span lang="$lang">$text</span>'));
+        }
+      }
+    });
+
+    test('same browser rules and "seen" flag', () {
+      final info = File('lib/install/install_info.dart').readAsStringSync();
+      final store = File('lib/install/install_platform_web.dart').readAsStringSync();
+      final rules = RegExp(r"RegExp\('([^']+)'\)").allMatches(info).map((m) => m[1]!);
+      expect(rules, hasLength(2));
+      for (final rule in rules) {
+        expect(html, contains('/${rule.replaceAll('/', r'\/')}/.test(ua)'));
+      }
+      final key = RegExp(r"_key = '([^']+)'").firstMatch(store)![1]!;
+      expect(html, contains("GUIDE_SEEN = '$key'"));
     });
   });
 

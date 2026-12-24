@@ -7,6 +7,11 @@
 //
 // - Files are saved one by one. If the connection drops or the app is closed,
 //   the next try downloads only what is missing.
+// - Large files (the engine and the app code) come in parts. Each part is
+//   saved as soon as it is checked, so a drop costs a part, not the whole
+//   file. When all parts are here they are joined into the original file.
+// - Files the app opens without (licences, icons) are not part of the first
+//   download; the page asks for them after the app's first screen.
 // - A file that did not change is copied from the version already on the
 //   device instead of being downloaded again.
 // - Every file is checked against its SHA-256, so files of two versions are
@@ -18,16 +23,24 @@ const PREFIX = 'malnutrition-';
 const APP_PREFIX = PREFIX + 'app-';
 const CACHE = APP_PREFIX + '__CACHE_VERSION__';
 
-// [path, SHA-256, size, size when compressed for download]
+// [path, SHA-256, size, size when compressed for download, parts]
+// parts: only for large files; each part is [path, SHA-256, size, compressed].
 const FILES = __PRECACHE__;
 
-// Saved last: marks a version whose files are all on the device.
+// The app opens and works offline without these; they are fetched quietly.
+const OPTIONAL = /(^|\/)(NOTICES|OFL\.txt)$|^icons\/|^(favicon\.png|manifest\.json)$/;
+const REQUIRED_FILES = FILES.filter(([path]) => !OPTIONAL.test(path));
+const OPTIONAL_FILES = FILES.filter(([path]) => OPTIONAL.test(path));
+
+// Saved last: marks a version whose required files are all on the device.
 const COMPLETE = '__complete__';
 
-// The app opens without these; if one goes missing it is fetched quietly.
-const OPTIONAL = /(NOTICES|OFL\.txt|\.png|manifest\.json)$/;
+// A joined file has no server answer to take the type from. The browser
+// needs the right one, above all for the engine.
+const TYPES = { wasm: 'application/wasm', js: 'text/javascript' };
 
 const PARALLEL = 4;
+const PARALLEL_PARTS = 2; // fewer unfinished parts are lost when it drops
 const RETRY_DELAYS = [1000, 3000];
 const STALL_MS = 30000;
 
@@ -54,9 +67,13 @@ async function tellPages(message) {
   for (const page of pages) page.postMessage(message);
 }
 
-async function missingFiles(cache) {
-  const saved = new Set((await cache.keys()).map((request) => request.url));
-  return FILES.filter(([path]) => !saved.has(urlOf(path)));
+async function savedUrls(cache) {
+  return new Set((await cache.keys()).map((request) => request.url));
+}
+
+function store(cache, path, { bytes, type }) {
+  const headers = { 'Content-Type': type || 'application/octet-stream' };
+  return cache.put(urlOf(path), new Response(bytes, { headers }));
 }
 
 // The same file from another version on this device, if it did not change.
@@ -136,38 +153,90 @@ async function downloadChecked(path, hash, onBytes) {
   }
 }
 
+// Makes the original file from its saved parts, then deletes the parts.
+async function joinParts(cache, [path, hash, size, , parts]) {
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  let damaged = false;
+  for (const [part, partHash, partSize] of parts) {
+    const saved = await (await cache.match(urlOf(part)))?.arrayBuffer();
+    if (saved && await sha256(saved) === partHash) {
+      bytes.set(new Uint8Array(saved), offset);
+    } else {
+      // Damaged on the device: the next try downloads this part again.
+      await cache.delete(urlOf(part));
+      damaged = true;
+    }
+    offset += partSize;
+  }
+  if (damaged || await sha256(bytes) !== hash) {
+    throw new SaveError('mismatch', `${path}: parts do not make the file`);
+  }
+  await store(cache, path, { bytes, type: TYPES[path.split('.').pop()] });
+  for (const [part] of parts) await cache.delete(urlOf(part));
+}
+
+// Saves the required files.
 async function saveAll() {
   const cache = await caches.open(CACHE);
-  const missing = await missingFiles(cache);
-  const total = FILES.reduce((sum, file) => sum + file[3], 0);
-  let saved = total - missing.reduce((sum, file) => sum + file[3], 0);
+  const saved = await savedUrls(cache);
+  const isSaved = ([path]) => saved.has(urlOf(path));
+  const keep = async (file, content) => {
+    await store(cache, file[0], content);
+    saved.add(urlOf(file[0]));
+  };
+
+  // Progress in compressed bytes. A split file counts its saved parts.
+  const sum = (files, size) => files.reduce((total, file) => total + size(file), 0);
+  const savedSize = (file) => (isSaved(file) ? file[3] : sum(file[4] ?? [], savedSize));
+  const total = sum(REQUIRED_FILES, (file) => file[3]);
   const arriving = new Map();
   let lastReport = 0;
-
   const report = (now) => {
     if (!now && Date.now() - lastReport < 150) return;
     lastReport = Date.now();
-    let done = saved;
+    let done = sum(REQUIRED_FILES, savedSize);
     for (const bytes of arriving.values()) done += bytes;
     tellPages({ type: 'malnutrition-progress', done: Math.min(done, total), total }).catch(() => {});
   };
   report(true);
 
+  const queue = [];
+  const split = [];
+  for (const file of REQUIRED_FILES) {
+    const [path, hash, , , parts] = file;
+    if (isSaved(file)) {
+      // Closed just after joining: the parts are not needed any more.
+      for (const part of parts ?? []) if (isSaved(part)) await cache.delete(urlOf(part[0]));
+    } else if (!parts) {
+      queue.push(file);
+    } else {
+      const same = await fromOtherVersion(path, hash);
+      if (same) {
+        await keep(file, same);
+        for (const part of parts) if (isSaved(part)) await cache.delete(urlOf(part[0]));
+      } else {
+        split.push(file);
+        queue.push(...parts.filter((part) => !isSaved(part)));
+      }
+    }
+  }
+
   // Small files first: they are finished, and kept, soonest.
-  const queue = [...missing].sort((a, b) => a[3] - b[3]);
+  queue.sort((a, b) => a[3] - b[3]);
   let failure = null;
-  const saveNext = async () => {
+  const partPaths = new Set(split.flatMap((file) => file[4].map(([path]) => path)));
+  const saveNext = async (_, line) => {
     while (queue.length > 0 && !failure) {
-      const [path, hash, size, compressed] = queue.shift();
+      if (line >= PARALLEL_PARTS && partPaths.has(queue[0][0])) return;
+      const file = queue.shift();
+      const [path, hash, size, compressed] = file;
       try {
-        const file = await fromOtherVersion(path, hash) ??
+        await keep(file, await fromOtherVersion(path, hash) ??
           await downloadChecked(path, hash, (bytes) => {
             arriving.set(path, size > 0 ? compressed * Math.min(1, bytes / size) : 0);
             report(false);
-          });
-        const headers = { 'Content-Type': file.type || 'application/octet-stream' };
-        await cache.put(urlOf(path), new Response(file.bytes, { headers }));
-        saved += compressed;
+          }));
       } catch (error) {
         failure ??= error;
       }
@@ -177,9 +246,37 @@ async function saveAll() {
   };
   await Promise.all(Array.from({ length: PARALLEL }, saveNext));
   if (failure) throw failure;
+  for (const file of split) {
+    await joinParts(cache, file);
+    saved.add(urlOf(file[0]));
+  }
+
+  // The older version is deleted when this one starts, so its unchanged
+  // optional files are taken over now. No download, and no reason to fail.
+  try {
+    for (const file of OPTIONAL_FILES) {
+      const same = isSaved(file) ? null : await fromOtherVersion(file[0], file[1]);
+      if (same) await keep(file, same);
+    }
+  } catch (_) {}
 
   await cache.put(urlOf(COMPLETE), new Response('1'));
   report(true);
+}
+
+// Licences and icons, after the app has opened. Failing is fine: the page
+// asks again on the next opening.
+async function saveOptional() {
+  const cache = await caches.open(CACHE);
+  const saved = await savedUrls(cache);
+  for (const [path, hash] of OPTIONAL_FILES) {
+    if (saved.has(urlOf(path))) continue;
+    try {
+      await store(cache, path, await downloadChecked(path, hash, () => {}));
+    } catch (error) {
+      if (reasonOf(error) !== 'mismatch') return;
+    }
+  }
 }
 
 // One save at a time, however many pages ask.
@@ -187,6 +284,11 @@ let saving = null;
 function save() {
   saving ??= saveAll().finally(() => { saving = null; });
   return saving;
+}
+let savingOptional = null;
+function saveOptionalOnce() {
+  savingOptional ??= saveOptional().catch(() => {}).finally(() => { savingOptional = null; });
+  return savingOptional;
 }
 
 // Version 1.2.0 and older cannot ask a waiting version to start, so after
@@ -227,15 +329,16 @@ self.addEventListener('message', (event) => {
   const reply = (answer) => event.ports[0]?.postMessage(answer);
   switch (event.data?.type) {
     case 'check': // can the app open from the saved files?
-      event.waitUntil(caches.open(CACHE).then(missingFiles).then((missing) => {
-        const complete = missing.every(([path]) => OPTIONAL.test(path));
-        reply({ complete });
-        if (complete && missing.length > 0) return save();
+      event.waitUntil(caches.open(CACHE).then(savedUrls).then((saved) => {
+        reply({ complete: REQUIRED_FILES.every(([path]) => saved.has(urlOf(path))) });
       }).catch(() => reply({ complete: false })));
       break;
     case 'save': // download what is missing
       event.waitUntil(save()
         .then(() => reply({ ok: true }), (error) => reply({ ok: false, reason: reasonOf(error) })));
+      break;
+    case 'optional': // the app is open: fetch what it did not wait for
+      event.waitUntil(saveOptionalOnce());
       break;
     case 'activate':
       event.waitUntil(self.skipWaiting());

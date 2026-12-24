@@ -70,6 +70,21 @@ foreach ($d in 'experimental_webparagraph', 'chromium') {
     if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
 }
 
+#    Font Awesome "Regular": Flutter would load it at every start, but no icon
+#    in the app uses it. Kept if an icon ever does (its name is then in the code).
+$iconFont = 'packages/font_awesome_flutter/lib/fonts/Font-Awesome-7-Free-Regular-400.otf'
+if ([IO.File]::ReadAllText("$out\main.dart.js").Contains('FontAwesomeRegular')) {
+    Write-Warning 'An icon uses Font Awesome Regular: the font stays in the build.'
+} else {
+    $manifest = "$out\assets\FontManifest.json"
+    # Two steps: Windows PowerShell passes a JSON list on as one object.
+    $fonts = Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
+    $kept = @($fonts | Where-Object { $_.fonts.asset -notcontains $iconFont })
+    if ($kept.Count -ne @($fonts).Count - 1) { throw "FontManifest.json: $iconFont not found once" }
+    [IO.File]::WriteAllText($manifest, (ConvertTo-Json $kept -Depth 5 -Compress), (New-Object Text.UTF8Encoding $false))
+    Remove-Item "$out\assets\$iconFont" -Force
+}
+
 # 3. Offline checks: the engine and fallback fonts must come from this site.
 $bootstrap = Get-Content "$out\flutter_bootstrap.js" -Raw
 $required = @(
@@ -93,38 +108,78 @@ if ($unexpected.Count -gt 0) { throw "Offline check failed, external addresses: 
 # 4. Fill sw.js with the file list and a version from the file contents.
 #    Per file: path, SHA-256, size, compressed size (what the phone downloads;
 #    the loading screen counts its progress with it).
-function Get-GzipSize([string]$path) {
-    $bytes = [IO.File]::ReadAllBytes($path)
+#    The large files are also written in parts, which sw.js downloads instead,
+#    so a dropped connection costs one part and not the whole file. The parts
+#    keep the file extension: the host compresses by it. The originals stay
+#    published for browsers without a service worker (private browsing).
+$splitFiles = 'canvaskit/canvaskit.wasm', 'main.dart.js'
+$partSize = 512KB
+$sha = [Security.Cryptography.SHA256]::Create()
+
+function Get-Sha256([byte[]]$bytes) {
+    return ([BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-', '').ToLower()
+}
+function Get-GzipSize([byte[]]$bytes) {
     $ms = New-Object IO.MemoryStream
     $gz = New-Object IO.Compression.GZipStream($ms, [IO.Compression.CompressionMode]::Compress)
     $gz.Write($bytes, 0, $bytes.Length); $gz.Close()
     return $ms.ToArray().Length
 }
+function Split-AppFile([string]$path) {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $out $path))
+    $extension = [IO.Path]::GetExtension($path)
+    $stem = $path.Substring(0, $path.Length - $extension.Length)
+    for ($i = 0; $i * $partSize -lt $bytes.Length; $i++) {
+        $part = New-Object byte[] ([Math]::Min($partSize, $bytes.Length - $i * $partSize))
+        [Array]::Copy($bytes, $i * $partSize, $part, 0, $part.Length)
+        $name = '{0}.part-{1:000}{2}' -f $stem, $i, $extension
+        [IO.File]::WriteAllBytes((Join-Path $out $name), $part)
+        [pscustomobject]@{ Path = $name; Hash = Get-Sha256 $part; Size = $part.Length; Gzip = Get-GzipSize $part }
+    }
+}
 $files = @(Get-ChildItem $out -Recurse -File | Where-Object { $_.FullName -ne "$out\sw.js" } | ForEach-Object {
+    $path = $_.FullName.Substring($out.Length + 1) -replace '\\', '/'
+    $bytes = [IO.File]::ReadAllBytes($_.FullName)
     [pscustomobject]@{
-        Path = $_.FullName.Substring($out.Length + 1) -replace '\\', '/'
-        Hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-        Size = $_.Length
-        Gzip = Get-GzipSize $_.FullName
+        Path = $path; Hash = Get-Sha256 $bytes; Size = $bytes.Length; Gzip = Get-GzipSize $bytes; Parts = @()
     }
 } | Sort-Object Path)
-$sha = [Security.Cryptography.SHA256]::Create()
+foreach ($path in $splitFiles) {
+    $file = $files | Where-Object { $_.Path -eq $path }
+    if (-not $file) { throw "File to split not found: $path" }
+    $file.Parts = @(Split-AppFile $path)
+    $file.Gzip = ($file.Parts | Measure-Object Gzip -Sum).Sum  # what is downloaded
+}
 $summary = ($files | ForEach-Object { "$($_.Path) $($_.Hash)" }) -join "`n"
-$version = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($summary))) -replace '-', '').Substring(0, 12).ToLower()
+$version = (Get-Sha256 ([Text.Encoding]::UTF8.GetBytes($summary))).Substring(0, 12)
 
-$list = '[' + (($files | ForEach-Object { "`n  ['$($_.Path)', '$($_.Hash)', $($_.Size), $($_.Gzip)]" }) -join ',') + "`n]"
+function Format-Entry($file) { "'$($file.Path)', '$($file.Hash)', $($file.Size), $($file.Gzip)" }
+$list = '[' + (($files | ForEach-Object {
+    $parts = ''
+    if ($_.Parts.Count -gt 0) {
+        $parts = ", [" + (($_.Parts | ForEach-Object { "`n    [$(Format-Entry $_)]" }) -join ',') + "`n  ]"
+    }
+    "`n  [$(Format-Entry $_)$parts]"
+}) -join ',') + "`n]"
 $sw = (Get-Content 'web\sw.js' -Raw -Encoding UTF8).Replace('__CACHE_VERSION__', $version).Replace('__PRECACHE__', $list)
 if ($sw.Contains('__PRECACHE__') -or $sw.Contains('__CACHE_VERSION__')) { throw 'sw.js placeholders not filled' }
 [IO.File]::WriteAllText("$out\sw.js", $sw, (New-Object Text.UTF8Encoding $false))
 
-# 5. Report: what an iPhone downloads the first time.
-$raw = ($files | Measure-Object Size -Sum).Sum
-$gzip = ($files | Measure-Object Gzip -Sum).Sum
+# 5. Report: what an iPhone downloads the first time. Which files the app
+#    waits for is decided in sw.js (OPTIONAL).
+if ($sw -notmatch 'const OPTIONAL = /(.+)/;') { throw 'OPTIONAL not found in sw.js' }
+$optionalPattern = $Matches[1]
+$optional = @($files | Where-Object { $_.Path -cmatch $optionalPattern })
+$required = @($files | Where-Object { $_.Path -cnotmatch $optionalPattern })
+$raw = ($required | Measure-Object Size -Sum).Sum
+$gzip = ($required | Measure-Object Gzip -Sum).Sum
+$later = ($optional | Measure-Object Gzip -Sum).Sum
 $folder = (Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum
+$partCount = ($files | ForEach-Object { $_.Parts.Count } | Measure-Object -Sum).Sum
 
 Write-Host ''
 Write-Host "Web build ready: $out"
-Write-Host ('  version            {0}' -f $version)
-Write-Host ('  files saved offline {0}' -f $files.Count)
-Write-Host ('  first download     {0:N1} MB ({1:N1} MB uncompressed)' -f ($gzip / 1MB), ($raw / 1MB))
-Write-Host ('  folder to upload   {0:N1} MB' -f ($folder / 1MB))
+Write-Host ('  version             {0}' -f $version)
+Write-Host ('  before opening      {0} files, {1:N2} MB ({2:N1} MB uncompressed), large files in {3} parts' -f $required.Count, ($gzip / 1MB), ($raw / 1MB), $partCount)
+Write-Host ('  after opening       {0} files, {1:N2} MB' -f $optional.Count, ($later / 1MB))
+Write-Host ('  folder to upload    {0:N1} MB' -f ($folder / 1MB))
