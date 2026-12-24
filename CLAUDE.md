@@ -46,17 +46,19 @@ If code, comments or anything else disagrees with the PDF, the PDF wins.
 
 ## Branches
 
-`feature/...` -> `dev` (test version) -> `main`. A push to `main` publishes to
+`feature/...` -> `dev` -> `main`. A push to `main` publishes to
 the nurses at once (GitHub Pages), so merge `dev` into `main` only after the
 user has tested and agreed.
 
-- `dev` publishes to Cloudflare Pages, https://malnutrition-dev.pages.dev
-  (`.github/workflows/dev.yml`). Never publish a test version on
-  ahmedjalambo-dev.github.io: it would share browser storage with the nurses'
-  version, and `web/sw.js` would delete their offline copy.
-- Android test app ("Malnutrition DEV", installs next to the real one):
-  `flutter build apk --debug --target-platform android-arm64 --dart-define=APP_CHANNEL=dev`
-- Test web version: `tool\build_web.ps1 -Dev`
+The user tests locally; there is no published test version (user's decision,
+no Cloudflare and no second repository).
+
+- Web: `flutter run -d chrome --dart-define=APP_CHANNEL=dev`
+- Android phone over USB: `flutter run --dart-define=APP_CHANNEL=dev`
+  (installs "Malnutrition DEV" next to the real app)
+- Do not publish a test version on ahmedjalambo-dev.github.io: it would share
+  browser storage with the nurses' version, and `web/sw.js` would delete their
+  offline copy.
 
 ## Commands
 
