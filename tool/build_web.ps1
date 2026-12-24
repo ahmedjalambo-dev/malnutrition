@@ -63,14 +63,19 @@ Get-ChildItem "$out\canvaskit" -Recurse -Filter '*.symbols' | Remove-Item -Force
 Get-ChildItem "$out\canvaskit" -File |
     Where-Object { $_.Name -like 'skwasm*' -or $_.Name -like 'wimp*' } |
     Remove-Item -Force
-$exp = Join-Path $out 'canvaskit\experimental_webparagraph'
-if (Test-Path $exp) { Remove-Item $exp -Recurse -Force }
+#    canvaskit\chromium is a second engine only for Chrome; the app always uses
+#    the full one (canvasKitVariant in flutter_bootstrap.js).
+foreach ($d in 'experimental_webparagraph', 'chromium') {
+    $dir = Join-Path "$out\canvaskit" $d
+    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+}
 
 # 3. Offline checks: the engine and fallback fonts must come from this site.
 $bootstrap = Get-Content "$out\flutter_bootstrap.js" -Raw
 $required = @(
     '"useLocalCanvasKit":true',
     "canvasKitBaseUrl: 'canvaskit/'",
+    "canvasKitVariant: 'full'",
     "fontFallbackBaseUrl: 'assets/no-font-fallback/'"
 )
 foreach ($r in $required) {
@@ -86,23 +91,8 @@ $unexpected = @($found | Where-Object { $allowed -notcontains $_ })
 if ($unexpected.Count -gt 0) { throw "Offline check failed, external addresses: $($unexpected -join ', ')" }
 
 # 4. Fill sw.js with the file list and a version from the file contents.
-#    canvaskit/chromium is only for Chrome; it is saved the first time it
-#    is used instead of being downloaded on every iPhone.
-$files = Get-ChildItem $out -Recurse -File | Where-Object {
-    $rel = $_.FullName.Substring($out.Length + 1) -replace '\\', '/'
-    $rel -ne 'sw.js' -and -not $rel.StartsWith('canvaskit/chromium/')
-}
-$paths = @('./') + ($files | ForEach-Object { $_.FullName.Substring($out.Length + 1) -replace '\\', '/' } | Sort-Object)
-$hashes = ($files | Sort-Object FullName | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash }) -join ''
-$sha = [Security.Cryptography.SHA256]::Create()
-$version = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes($hashes))) -replace '-', '').Substring(0, 12).ToLower()
-
-$list = '[' + (($paths | ForEach-Object { "`n  '$_'" }) -join ',') + "`n]"
-$sw = (Get-Content 'web\sw.js' -Raw -Encoding UTF8).Replace('__CACHE_VERSION__', $version).Replace('__PRECACHE__', $list)
-if ($sw.Contains('__PRECACHE__') -or $sw.Contains('__CACHE_VERSION__')) { throw 'sw.js placeholders not filled' }
-[IO.File]::WriteAllText("$out\sw.js", $sw, (New-Object Text.UTF8Encoding $false))
-
-# 5. Report: what an iPhone downloads the first time.
+#    Per file: path, SHA-256, size, compressed size (what the phone downloads;
+#    the loading screen counts its progress with it).
 function Get-GzipSize([string]$path) {
     $bytes = [IO.File]::ReadAllBytes($path)
     $ms = New-Object IO.MemoryStream
@@ -110,13 +100,31 @@ function Get-GzipSize([string]$path) {
     $gz.Write($bytes, 0, $bytes.Length); $gz.Close()
     return $ms.ToArray().Length
 }
-$raw = ($files | Measure-Object Length -Sum).Sum
-$gzip = ($files | ForEach-Object { Get-GzipSize $_.FullName } | Measure-Object -Sum).Sum
+$files = @(Get-ChildItem $out -Recurse -File | Where-Object { $_.FullName -ne "$out\sw.js" } | ForEach-Object {
+    [pscustomobject]@{
+        Path = $_.FullName.Substring($out.Length + 1) -replace '\\', '/'
+        Hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+        Size = $_.Length
+        Gzip = Get-GzipSize $_.FullName
+    }
+} | Sort-Object Path)
+$sha = [Security.Cryptography.SHA256]::Create()
+$summary = ($files | ForEach-Object { "$($_.Path) $($_.Hash)" }) -join "`n"
+$version = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($summary))) -replace '-', '').Substring(0, 12).ToLower()
+
+$list = '[' + (($files | ForEach-Object { "`n  ['$($_.Path)', '$($_.Hash)', $($_.Size), $($_.Gzip)]" }) -join ',') + "`n]"
+$sw = (Get-Content 'web\sw.js' -Raw -Encoding UTF8).Replace('__CACHE_VERSION__', $version).Replace('__PRECACHE__', $list)
+if ($sw.Contains('__PRECACHE__') -or $sw.Contains('__CACHE_VERSION__')) { throw 'sw.js placeholders not filled' }
+[IO.File]::WriteAllText("$out\sw.js", $sw, (New-Object Text.UTF8Encoding $false))
+
+# 5. Report: what an iPhone downloads the first time.
+$raw = ($files | Measure-Object Size -Sum).Sum
+$gzip = ($files | Measure-Object Gzip -Sum).Sum
 $folder = (Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum
 
 Write-Host ''
 Write-Host "Web build ready: $out"
 Write-Host ('  version            {0}' -f $version)
-Write-Host ('  files saved offline {0}' -f $paths.Count)
+Write-Host ('  files saved offline {0}' -f $files.Count)
 Write-Host ('  first download     {0:N1} MB ({1:N1} MB uncompressed)' -f ($gzip / 1MB), ($raw / 1MB))
 Write-Host ('  folder to upload   {0:N1} MB' -f ($folder / 1MB))

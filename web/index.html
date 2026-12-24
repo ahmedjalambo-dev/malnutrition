@@ -40,92 +40,385 @@
     }
     html, body { margin: 0; height: 100%; background: #F6F7F7; }
     #splash {
-      position: fixed; inset: 0; z-index: 10;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 12px; padding: 24px; box-sizing: border-box; text-align: center;
-      background: #F6F7F7; color: #1B2424;
+      position: fixed; inset: 0; z-index: 10; box-sizing: border-box; overflow: auto;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 24px; padding-bottom: calc(24px + env(safe-area-inset-bottom));
+      text-align: center; background: #F6F7F7; color: #1B2424;
       font-family: 'Inter', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
-      font-weight: 500;
+      font-weight: 500; font-size: 15px; line-height: 1.5;
       transition: opacity .35s ease;
     }
     #splash.done { opacity: 0; pointer-events: none; }
-    #splash img { width: 96px; height: 96px; border-radius: 22px; margin-bottom: 8px; }
-    #splash .name { font-size: 20px; font-weight: 700; }
-    #splash .spinner {
-      width: 32px; height: 32px; margin: 16px 0 4px;
-      border: 3px solid #E4F0EF; border-top-color: #0F5F5C; border-radius: 50%;
-      animation: spin .9s linear infinite;
+    #splash [lang] { display: block; }
+    /* The nurse's saved language only; both when none is saved yet. */
+    #splash[data-lang="en"] [lang="ar"], #splash[data-lang="ar"] [lang="en"] { display: none; }
+    #splash img { width: 96px; height: 96px; border-radius: 22px; margin: auto 0 20px; flex: none; }
+    #splash .name { font-size: 20px; line-height: 1.4; }
+    #splash .name [lang="ar"] { font-size: 18px; }
+    #splash[data-lang="ar"] .name [lang="ar"] { font-size: 21px; }
+    /* Fixed place under the name, so the logo does not jump between states. */
+    #splash .status { width: 100%; max-width: 320px; min-height: 208px; margin: 28px 0 auto; }
+    #splash .bar { height: 8px; border-radius: 4px; background: #DCE9E8; overflow: hidden; }
+    #splash .fill { height: 100%; width: 0; border-radius: 4px; background: #0F5F5C; transition: width .2s linear; }
+    #splash .numbers {
+      display: flex; justify-content: space-between; margin: 8px 0 16px;
+      font-size: 14px; font-feature-settings: 'tnum'; color: #4A5555;
     }
-    #splash .sub { font-size: 15px; color: #5B6666; margin-top: -6px; }
-    #splash .msg { font-size: 15px; color: #5B6666; }
-    #splash .second { font-size: 13px; color: #8A9494; }
-    #splash .slow {
-      margin-top: 20px; max-width: 320px; padding: 12px 14px; border-radius: 12px;
-      background: #FFF3E0; color: #7A3E00; font-size: 14px; line-height: 1.6;
+    #splash .percent { color: #0F5F5C; }
+    #splash .title { font-size: 16px; }
+    #splash .hint { margin-top: 6px; font-size: 14px; color: #5B6666; }
+    #splash .notice { padding: 12px 14px; border-radius: 12px; background: #FFF3E0; color: #7A3E00; }
+    #splash button {
+      margin-top: 12px; min-height: 48px; width: 100%; padding: 8px 20px;
+      border: 0; border-radius: 12px; background: #0F5F5C; color: #fff;
+      font: inherit; font-size: 16px; cursor: pointer;
     }
-    #splash .slow .second { color: #A35200; margin-top: 4px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { #splash .spinner { animation-duration: 3s; } }
+    #splash button:focus-visible { outline: 3px solid #7FB5B2; outline-offset: 2px; }
+
+    /* What each state shows. open: starting from saved files; saving: files
+       are downloading; weak: nothing arrived for a while; lost: no
+       connection; stuck: the app did not start. */
+    #splash .bar, #splash .numbers, #splash .on-saving, #splash .on-weak,
+    #splash .on-lost, #splash .on-stuck, #splash button { display: none; }
+    #splash[data-state="open"] .bar { display: block; width: 96px; height: 4px; margin: 0 auto; opacity: 0; animation: appear .3s .6s forwards; }
+    #splash[data-state="open"] .fill { width: 40%; transition: none; animation: slide 1.2s ease-in-out infinite; }
+    #splash[data-state="saving"] .bar, #splash[data-state="weak"] .bar, #splash[data-state="lost"] .bar { display: block; }
+    #splash[data-state="saving"] .numbers, #splash[data-state="weak"] .numbers, #splash[data-state="lost"] .numbers { display: flex; }
+    #splash[data-state="saving"] .on-saving, #splash[data-state="weak"] .on-weak,
+    #splash[data-state="lost"] .on-lost, #splash[data-state="stuck"] .on-stuck { display: block; }
+    #splash[data-state="lost"] button, #splash[data-state="stuck"] button { display: block; }
+    @keyframes appear { to { opacity: 1; } }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) {
+      #splash .fill { transition: none; }
+      #splash[data-state="open"] .fill { animation-duration: 4s; }
+    }
   </style>
+  <noscript><style>#splash .status { display: none; }</style></noscript>
 </head>
 <body>
-  <div id="splash" role="status" aria-live="polite">
+  <div id="splash" data-state="open">
     <img src="icons/Icon-192.png" alt="">
-    <div class="name">Malnutrition calculator</div>
-    <div class="sub" lang="ar" dir="rtl">حاسبة سوء التغذية</div>
-    <div class="spinner" aria-hidden="true"></div>
-    <div class="msg">Loading…</div>
-    <div class="second" lang="ar" dir="rtl">جاري تحميل التطبيق…</div>
-    <div class="slow" id="splash-slow" hidden>
-      <div>The first load needs internet and may take a while. Check your connection.</div>
-      <div class="second" lang="ar" dir="rtl">أول تحميل يحتاج إنترنت وقد يستغرق وقتاً. تأكد من الاتصال.</div>
+    <div class="name"><span lang="en">Malnutrition calculator</span><span lang="ar" dir="rtl">حاسبة سوء التغذية</span></div>
+    <div class="status">
+      <div class="bar" id="splash-bar" role="progressbar" aria-label="Loading / تحميل"><div class="fill" id="splash-fill"></div></div>
+      <div class="numbers" dir="ltr"><span class="percent" id="splash-percent">0%</span><span id="splash-size"></span></div>
+      <div role="status">
+        <div class="on-saving">
+          <div class="title"><span lang="en">Preparing the app to work without internet</span><span lang="ar" dir="rtl">تجهيز التطبيق ليعمل بدون إنترنت</span></div>
+          <div class="hint"><span lang="en">Only once. Keep the app open.</span><span lang="ar" dir="rtl">مرة واحدة فقط. اترك التطبيق مفتوحاً.</span></div>
+        </div>
+        <div class="on-weak">
+          <div class="title"><span lang="en">The connection is weak, still trying…</span><span lang="ar" dir="rtl">الاتصال ضعيف، ما زلنا نحاول…</span></div>
+          <div class="hint"><span lang="en">Keep the app open.</span><span lang="ar" dir="rtl">اترك التطبيق مفتوحاً.</span></div>
+        </div>
+        <div class="on-lost notice">
+          <span lang="en">Connection lost. Finished files are saved, and the download continues when the internet is back.</span>
+          <span lang="ar" dir="rtl">انقطع الاتصال. الملفات المكتملة محفوظة، والتنزيل يكمل عند عودة الإنترنت.</span>
+        </div>
+        <div class="on-stuck notice">
+          <span lang="en">Opening is taking longer than usual.</span>
+          <span lang="ar" dir="rtl">الفتح يستغرق وقتاً أطول من المعتاد.</span>
+        </div>
+      </div>
+      <button type="button" id="splash-retry"><span lang="en">Try again</span><span lang="ar" dir="rtl">إعادة المحاولة</span></button>
     </div>
   </div>
 
   <script>
+    // Loading screen and offline copy. sw.js keeps every app file on the
+    // device. First opening: save the files (with real progress), then start
+    // the app, so an app that opened also works offline. Later openings: start
+    // from the saved files at once. Where saving is not possible (private
+    // browsing, `flutter run`), the app starts directly from the network.
     (function () {
-      var splash = document.getElementById('splash');
-      var slow = setTimeout(function () {
-        document.getElementById('splash-slow').hidden = false;
-      }, 15000);
-      window.addEventListener('flutter-first-frame', function () {
-        clearTimeout(slow);
+      const WEAK_MS = 10000;     // no new data: say the connection is weak
+      const DEAD_MS = 60000;     // no sign of life from the worker: try again
+      const RETRY_MS = 10000;    // try again by itself while disconnected
+      const STUCK_MS = 20000;    // the app did not show its first screen
+      const APPLIED = 'malnutrition.updateApplied';
+
+      const $ = (id) => document.getElementById(id);
+      const splash = $('splash');
+      const sw = navigator.serviceWorker;
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const within = (promise, ms) => Promise.race([promise, wait(ms)]);
+
+      try {
+        const lang = localStorage.getItem('malnutrition.language');
+        if (lang === 'ar' || lang === 'en') {
+          splash.dataset.lang = lang;
+          document.documentElement.lang = lang;
+        }
+      } catch (_) {}
+
+      const show = (state) => {
+        if (splash.dataset.state !== state) splash.dataset.state = state;
+      };
+
+      // ---- Start Flutter ----
+
+      let started = false;
+      let firstFrame;
+      const opened = new Promise((resolve) => { firstFrame = resolve; });
+      window.addEventListener('flutter-first-frame', () => {
+        firstFrame();
+        try { sessionStorage.removeItem(APPLIED); } catch (_) {}
         splash.classList.add('done');
-        setTimeout(function () { splash.remove(); }, 400);
+        setTimeout(() => splash.remove(), 400);
       }, { once: true });
-    })();
-  </script>
-  <script src="flutter_bootstrap.js" async></script>
-  <script>
-    // Offline support: sw.js keeps a copy of every app file on the device.
-    // Updates: the browser checks sw.js when the app opens, when it comes
-    // back from the background, and every hour while it stays open. When a
-    // new version has fully downloaded, the app is told so it can offer
-    // "Update" (not on the very first install). Offline, checks just fail.
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        var hadVersion = !!navigator.serviceWorker.controller;
-        navigator.serviceWorker.register('sw.js').then(function (reg) {
-          function check() { reg.update().catch(function () {}); }
-          document.addEventListener('visibilitychange', function () {
+
+      function startApp() {
+        if (started) return;
+        started = true;
+        show('open');
+        $('splash-bar').removeAttribute('aria-valuenow');
+        $('splash-fill').style.width = '';
+        const stuck = setTimeout(() => show('stuck'), STUCK_MS);
+        opened.then(() => clearTimeout(stuck));
+        const script = document.createElement('script');
+        script.src = 'flutter_bootstrap.js';
+        script.onerror = () => show('stuck');
+        document.body.append(script);
+        if (sw) within(opened, 8000).then(watchForUpdates);
+      }
+
+      // ---- Progress ----
+
+      let baseline = null;  // what was already saved when this try began
+      let highest = 0;      // most seen in this try
+      let lastGrowth = 0;   // when new data last arrived
+      let lastSign = 0;     // when the worker last said anything
+      let failReason = null;
+
+      function onProgress(done, total) {
+        lastSign = Date.now();
+        if (started || !(total > 0)) return;
+        if (baseline === null) {
+          baseline = highest = done;
+          if (done < total && splash.dataset.state === 'open') show('saving');
+        }
+        if (done > highest) {
+          highest = done;
+          lastGrowth = Date.now();
+          show('saving');
+        }
+        // 100% only when everything is really saved.
+        const percent = done >= total ? 100 : Math.min(99, Math.floor(done / total * 100));
+        const mb = (bytes) => (bytes / 1048576).toFixed(1);
+        $('splash-fill').style.width = percent + '%';
+        $('splash-percent').textContent = percent + '%';
+        $('splash-size').textContent = mb(done) + ' / ' + mb(total) + ' MB';
+        $('splash-bar').setAttribute('aria-valuenow', percent);
+      }
+
+      if (sw) {
+        sw.addEventListener('message', ({ data }) => {
+          if (data && data.type === 'malnutrition-progress') onProgress(data.done, data.total);
+          if (data && data.type === 'malnutrition-failed') failReason = data.reason;
+        });
+        sw.startMessages();
+      }
+
+      // Runs one download try, and gives up if the worker went silent.
+      async function attempt(work) {
+        baseline = null;
+        failReason = null;
+        lastGrowth = lastSign = Date.now();
+        let timer;
+        const silent = new Promise((resolve) => {
+          timer = setInterval(() => {
+            if (splash.dataset.state === 'saving' && Date.now() - lastGrowth > WEAK_MS) show('weak');
+            if (Date.now() - lastSign > DEAD_MS) resolve('network');
+          }, 1000);
+        });
+        try {
+          return await Promise.race([work(), silent]);
+        } finally {
+          clearInterval(timer);
+        }
+      }
+
+      // Shows "Connection lost" until the nurse taps, the internet is back,
+      // or some seconds passed.
+      function connectionBack() {
+        show('lost');
+        return new Promise((resolve) => {
+          const retry = $('splash-retry');
+          const finish = (event) => {
+            clearTimeout(timer);
+            retry.onclick = null;
+            window.removeEventListener('online', finish);
+            if (event && event.type === 'click') show('saving');
+            resolve();
+          };
+          const timer = setTimeout(finish, RETRY_MS);
+          retry.onclick = finish;
+          window.addEventListener('online', finish);
+        });
+      }
+      $('splash-retry').addEventListener('click', () => {
+        if (splash.dataset.state === 'stuck') location.reload();
+      });
+
+      // Repeats a try until it ends in something else than a lost connection.
+      async function untilDone(work) {
+        for (let mismatches = 0; ;) {
+          const result = await attempt(work);
+          if (result === 'network') {
+            await connectionBack();
+          } else if (result === 'mismatch' && ++mismatches < 3) {
+            await wait(3000); // a new version is being published right now
+          } else {
+            return result;
+          }
+        }
+      }
+
+      // ---- Service worker ----
+
+      function ask(worker, type) {
+        return new Promise((resolve) => {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = ({ data }) => resolve(data);
+          worker.postMessage({ type }, [channel.port2]);
+        });
+      }
+
+      // Follows a worker that is saving its files.
+      function installed(worker, goal) {
+        return new Promise((resolve) => {
+          const look = async () => {
+            if (worker.state === 'activated' || worker.state === goal) resolve('ready');
+            if (worker.state === 'redundant') {
+              if (!failReason) await wait(300); // its message may come later
+              resolve(failReason || 'network');
+            }
+          };
+          worker.addEventListener('statechange', look);
+          look();
+        });
+      }
+
+      async function firstInstall() {
+        const result = await untilDone(async () => {
+          let reg;
+          try {
+            reg = await sw.register('sw.js');
+          } catch (_) {
+            // No connection, or offline saving not possible here?
+            return fetch('sw.js', { cache: 'no-store' }).then(() => 'unsupported', () => 'network');
+          }
+          return installed(reg.installing || reg.waiting || reg.active, 'activated');
+        });
+        if (result === 'ready' && !sw.controller) {
+          await within(new Promise((resolve) => {
+            sw.addEventListener('controllerchange', resolve, { once: true });
+          }), 3000);
+        }
+      }
+
+      async function activateWaiting(reg) {
+        if (!reg.waiting) return;
+        const changed = new Promise((resolve) => {
+          sw.addEventListener('controllerchange', resolve, { once: true });
+        });
+        reg.waiting.postMessage({ type: 'activate' });
+        await within(changed, 4000);
+      }
+
+      // Files are missing (for example the phone cleared some storage).
+      // Returns true when the page is reloading into a newer version.
+      async function repair(reg) {
+        const result = await untilDone(async () => {
+          const answer = await ask(reg.active, 'save');
+          return answer.ok ? 'ready' : answer.reason;
+        });
+        if (result !== 'mismatch') return false;
+        // The server already has a newer version: get that one instead.
+        const newer = await untilDone(async () => {
+          try { await reg.update(); } catch (_) { return 'network'; }
+          const worker = reg.installing || reg.waiting;
+          return worker ? installed(worker, 'installed') : 'none';
+        });
+        if (newer !== 'ready') return false;
+        await activateWaiting(reg);
+        location.reload();
+        return true;
+      }
+
+      // A version that finished downloading earlier starts now, before the
+      // app opens. Once per opening, so it can never reload in a loop.
+      function mayApply() {
+        try {
+          if (sessionStorage.getItem(APPLIED)) return false;
+          sessionStorage.setItem(APPLIED, '1');
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function open() {
+        if (!sw) return;
+        const reg = await within(sw.getRegistration(), 1500);
+        if (!reg || !reg.active) return firstInstall();
+        if (reg.waiting && mayApply()) {
+          await activateWaiting(reg);
+          location.reload();
+          return true;
+        }
+        const files = await within(ask(reg.active, 'check'), 1500);
+        if (files && !files.complete) return repair(reg);
+      }
+
+      // The browser checks for a new version when the app opens, when it comes
+      // back from the background, and every hour while it stays open. When one
+      // has fully downloaded, the app offers "Update". Offline, checks fail
+      // silently.
+      let watching = false;
+      async function watchForUpdates() {
+        if (watching) return;
+        watching = true;
+        const hadVersion = !!sw.controller;
+        const ready = () => {
+          window.malnutritionUpdateReady = true;
+          if (typeof window.malnutritionOnUpdate === 'function') window.malnutritionOnUpdate();
+        };
+        const follow = (worker) => {
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (hadVersion && (worker.state === 'installed' || worker.state === 'activated')) ready();
+          });
+        };
+        try {
+          const reg = await sw.register('sw.js');
+          if (hadVersion && reg.waiting) ready();
+          follow(reg.installing);
+          reg.addEventListener('updatefound', () => follow(reg.installing));
+          const check = () => reg.update().catch(() => {});
+          document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') check();
           });
           setInterval(check, 60 * 60 * 1000);
-          reg.addEventListener('updatefound', function () {
-            var worker = reg.installing;
-            if (!worker) return;
-            worker.addEventListener('statechange', function () {
-              if (worker.state === 'activated' && hadVersion) {
-                window.malnutritionUpdateReady = true;
-                if (typeof window.malnutritionOnUpdate === 'function') {
-                  window.malnutritionOnUpdate();
-                }
-              }
-            });
-          });
-        }).catch(function () {});
-      });
-    }
+        } catch (_) {}
+        // Installed on an iPhone: ask iOS not to clear the saved files.
+        if (navigator.standalone && navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(() => {});
+        }
+      }
+
+      // "Update" in the app: switch to the waiting version, then reload.
+      window.malnutritionApplyUpdate = async () => {
+        try {
+          const reg = await within(sw.getRegistration(), 1500);
+          if (reg) await activateWaiting(reg);
+        } catch (_) {}
+        location.reload();
+      };
+
+      open().catch(() => false).then((reloading) => { if (!reloading) startApp(); });
+    })();
   </script>
 </body>
 </html>

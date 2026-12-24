@@ -39,6 +39,9 @@ jobs:
           flutter analyze
           flutter test
 
+      - name: Offline copy tests (service worker)
+        run: node tool/sw_test.mjs
+
       - name: Build offline web version
         shell: powershell
         run: ./tool/build_web.ps1 -BaseHref /malnutrition/

@@ -54,6 +54,9 @@ The user tests locally; there is no published test version (user's decision,
 no Cloudflare and no second repository).
 
 - Web: `flutter run -d chrome --dart-define=APP_CHANNEL=dev`
+- Web, with the loading screen and offline copy (not active in `flutter run`):
+  `tool\build_web.ps1 -Dev`, then `python -m http.server 8080 -d build/web`
+  and open http://localhost:8080
 - Android phone over USB: `flutter run --dart-define=APP_CHANNEL=dev`
   (installs "Malnutrition DEV" next to the real app)
 - Do not publish a test version on ahmedjalambo-dev.github.io: it would share
@@ -71,9 +74,15 @@ no Cloudflare and no second repository).
 - `powershell -ExecutionPolicy Bypass -File tool\build_web.ps1 [-BaseHref /path/]`:
   offline web version (PWA) for iPhone "Add to Home Screen". Output
   `build/web`, upload as-is to a static HTTPS host. The engine is bundled (no
-  CDN); `web/sw.js` saves every file on first open; the script fills its file
-  list and fails if an external address appears. Internet is needed only
+  CDN); `web/sw.js` saves every file on first open, one by one, so a dropped
+  download continues instead of starting again; the script fills its file
+  list (with SHA-256 and sizes) and fails if an external address appears.
+  `web/index.html` shows the progress and starts the app when all is saved. Internet is needed only
   for the first install and updates.
+- `node tool/sw_test.mjs`: tests of `web/sw.js` (also run before publishing)
+- `python -I tool/subset_fonts.py check`: every character the app uses is in
+  the bundled fonts; run it after adding text with new symbols (Inter is cut
+  down to Latin, digits and symbols; `make` rebuilds it)
 - `python -I tool/make_icons.py generate`: redraws the logo (measuring tape)
   into every Android/web icon size and `assets/brand/logo.png`;
   `preview <out.png>` renders a review sheet first.
