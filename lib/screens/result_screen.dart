@@ -47,25 +47,8 @@ class ResultScreen extends StatelessWidget {
         title: Text(s.resultTitle, style: t.titleLarge),
         actions: const [LanguageButton()],
       ),
-      bottomNavigationBar: BottomActionBar(children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            key: const Key('editButton'),
-            onPressed: () => Navigator.of(context).pop(false),
-            icon: const Icon(Icons.edit_outlined, size: 20),
-            label: Text(s.editDetails, overflow: TextOverflow.ellipsis),
-          ),
-        ),
-        const SizedBox(width: Space.md),
-        Expanded(
-          child: FilledButton.icon(
-            key: const Key('newChildButton'),
-            onPressed: () => Navigator.of(context).pop(true),
-            icon: const Icon(Icons.person_add_alt_1_rounded, size: 22),
-            label: Text(s.newChild, overflow: TextOverflow.ellipsis),
-          ),
-        ),
-      ]),
+      bottomNavigationBar:
+          const BottomActionBar(children: [Expanded(child: _ResultActions())]),
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -266,4 +249,64 @@ class _ValueRow extends StatelessWidget {
                   height: 1.45)),
         ],
       );
+}
+
+/// "Edit details" and "New child": side by side, or one above the other when
+/// a label does not fit in half the width (large text on a small phone).
+class _ResultActions extends StatelessWidget {
+  const _ResultActions();
+
+  static const _padding = 12.0, _iconSize = 22.0, _iconGap = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final theme = Theme.of(context);
+    const padding =
+        WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: _padding));
+    final edit = OutlinedButton.icon(
+      key: const Key('editButton'),
+      style: const ButtonStyle(padding: padding),
+      onPressed: () => Navigator.of(context).pop(false),
+      icon: const Icon(Icons.edit_outlined, size: 20),
+      label: Text(s.editDetails, textAlign: TextAlign.center),
+    );
+    final newChild = FilledButton.icon(
+      key: const Key('newChildButton'),
+      style: const ButtonStyle(padding: padding),
+      onPressed: () => Navigator.of(context).pop(true),
+      icon: const Icon(Icons.person_add_alt_1_rounded, size: _iconSize),
+      label: Text(s.newChild, textAlign: TextAlign.center),
+    );
+
+    bool fits(String label, ButtonStyle? style, double width) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style?.textStyle?.resolve({})),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final needed = painter.width + _iconSize + _iconGap + 2 * _padding;
+      painter.dispose();
+      return needed <= width;
+    }
+
+    return LayoutBuilder(builder: (context, box) {
+      final half = (box.maxWidth - Space.md) / 2;
+      final sideBySide =
+          fits(s.editDetails, theme.outlinedButtonTheme.style, half) &&
+              fits(s.newChild, theme.filledButtonTheme.style, half);
+      if (sideBySide) {
+        return Row(children: [
+          Expanded(child: edit),
+          const SizedBox(width: Space.md),
+          Expanded(child: newChild),
+        ]);
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [edit, const SizedBox(height: Space.sm), newChild],
+      );
+    });
+  }
 }

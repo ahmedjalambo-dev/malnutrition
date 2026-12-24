@@ -104,7 +104,10 @@ class NumberField extends StatelessWidget {
           // Digits are typed left to right, aligned with the label.
           textDirection: TextDirection.ltr,
           textAlign: rtl ? TextAlign.right : TextAlign.left,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+          style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w500,
+              fontFeatures: tabularDigits),
           onChanged: (_) => onChanged(),
           decoration: InputDecoration(
             errorText: error,
@@ -171,7 +174,10 @@ class DateTextField extends StatelessWidget {
           // Matches the hint "يوم/شهر/سنة" / "dd/mm/yyyy".
           textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
           textAlign: TextAlign.start,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+          style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w500,
+              fontFeatures: tabularDigits),
           onChanged: (_) => onChanged(),
           decoration: InputDecoration(
             hintText: hint,

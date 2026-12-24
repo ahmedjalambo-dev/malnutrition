@@ -112,7 +112,7 @@ class _MalnutritionAppState extends State<MalnutritionApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) =>
           LanguageScope(toggle: _toggle, child: child!),
-      theme: buildTheme(_locale),
+      theme: buildTheme(),
       home: FutureBuilder<MalnutritionCalculator>(
         future: _calculator,
         builder: (context, snap) {

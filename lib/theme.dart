@@ -38,36 +38,52 @@ abstract final class Radii {
   static const hero = 20.0;
 }
 
-const _arabicFont = 'IBMPlexSansArabic';
-const _latinFont = 'IBMPlexSans';
+// Inter comes first in both languages: it has no Arabic letters, so those
+// always come from Vazirmatn, while digits and Latin always come from Inter
+// and a measurement looks the same in Arabic and English.
+const _font = 'Inter';
+const _fontFallback = ['Vazirmatn'];
 
+/// Equal-width digits, so a number does not shift while it is typed. Only for
+/// number fields: in Inter this also widens the hyphen ("z - score").
+const tabularDigits = [FontFeature.tabularFigures()];
+
+// letterSpacing 0: Material's default spacing is tuned for Roboto and is too
+// loose for Inter.
 TextTheme _textTheme() => const TextTheme(
       headlineSmall: TextStyle(
-          fontSize: 24, fontWeight: FontWeight.w700, height: 1.3, color: AppColors.text),
+          fontSize: 24, fontWeight: FontWeight.w700, height: 1.3, color: AppColors.text,
+          letterSpacing: 0),
       titleLarge: TextStyle(
-          fontSize: 19, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.text),
+          fontSize: 19, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.text,
+          letterSpacing: 0),
       titleMedium: TextStyle(
-          fontSize: 16, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.text),
+          fontSize: 16, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.text,
+          letterSpacing: 0),
       titleSmall: TextStyle(
-          fontSize: 14, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.textMuted),
+          fontSize: 14, fontWeight: FontWeight.w600, height: 1.4, color: AppColors.textMuted,
+          letterSpacing: 0),
       bodyLarge: TextStyle(
-          fontSize: 16, fontWeight: FontWeight.w400, height: 1.5, color: AppColors.text),
+          fontSize: 16, fontWeight: FontWeight.w400, height: 1.5, color: AppColors.text,
+          letterSpacing: 0),
       bodyMedium: TextStyle(
-          fontSize: 15, fontWeight: FontWeight.w400, height: 1.5, color: AppColors.text),
+          fontSize: 15, fontWeight: FontWeight.w400, height: 1.5, color: AppColors.text,
+          letterSpacing: 0),
       bodySmall: TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w400, height: 1.5, color: AppColors.textMuted),
-      labelLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.3),
+          fontSize: 13, fontWeight: FontWeight.w400, height: 1.5, color: AppColors.textMuted,
+          letterSpacing: 0),
+      labelLarge: TextStyle(
+          fontSize: 16, fontWeight: FontWeight.w600, height: 1.3,
+          letterSpacing: 0),
       labelMedium: TextStyle(
-          fontSize: 15, fontWeight: FontWeight.w500, height: 1.4, color: AppColors.text),
-      labelSmall: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.3),
+          fontSize: 15, fontWeight: FontWeight.w500, height: 1.4, color: AppColors.text,
+          letterSpacing: 0),
+      labelSmall: TextStyle(
+          fontSize: 12, fontWeight: FontWeight.w600, height: 1.3,
+          letterSpacing: 0),
     );
 
-/// Arabic uses IBM Plex Sans Arabic, English IBM Plex Sans; each falls back
-/// to the other so digits and mixed text always stay in Plex.
-ThemeData buildTheme(Locale locale) {
-  final ar = locale.languageCode == 'ar';
-  final family = ar ? _arabicFont : _latinFont;
-  final fallback = [ar ? _latinFont : _arabicFont];
+ThemeData buildTheme() {
   final fieldShape = OutlineInputBorder(
     borderRadius: BorderRadius.circular(Radii.field),
     borderSide: const BorderSide(color: AppColors.borderStrong),
@@ -75,17 +91,18 @@ ThemeData buildTheme(Locale locale) {
   // Button text styles replace the theme's text style entirely, so they
   // must name the font themselves.
   TextStyle btn(double size) => TextStyle(
-      fontFamily: family,
-      fontFamilyFallback: fallback,
+      fontFamily: _font,
+      fontFamilyFallback: _fontFallback,
       fontSize: size,
-      fontWeight: FontWeight.w600);
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0);
   final buttonShape =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
 
   return ThemeData(
     useMaterial3: true,
-    fontFamily: family,
-    fontFamilyFallback: fallback,
+    fontFamily: _font,
+    fontFamilyFallback: _fontFallback,
     colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary).copyWith(
       primary: AppColors.primary,
       onPrimary: Colors.white,
