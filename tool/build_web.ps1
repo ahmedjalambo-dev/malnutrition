@@ -4,12 +4,15 @@
 #
 #   -BaseHref  the path the site is served from, e.g. "/malnutrition/" for a
 #              GitHub Pages project site. Default "/" (site root).
+#   -Dev       test version (dev branch): marked DEV in the app name, the
+#              browser tab and the footer. Never publish it for nurses, and
+#              never on the same address (sw.js would delete their copies).
 #
 # Run from anywhere:
 #   powershell -ExecutionPolicy Bypass -File tool\build_web.ps1
 #   powershell -ExecutionPolicy Bypass -File tool\build_web.ps1 -BaseHref /malnutrition/
 
-param([string]$BaseHref = '/')
+param([string]$BaseHref = '/', [switch]$Dev)
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -21,6 +24,7 @@ Set-Location (Join-Path $PSScriptRoot '..')
 if (Test-Path 'build\web') { Remove-Item 'build\web' -Recurse -Force }
 $flutterArgs = @('build', 'web', '--release', '--no-web-resources-cdn')
 if ($BaseHref -ne '/') { $flutterArgs += @('--base-href', $BaseHref) }
+if ($Dev) { $flutterArgs += '--dart-define=APP_CHANNEL=dev' }
 flutter @flutterArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -28,6 +32,23 @@ $out = (Resolve-Path 'build\web').Path
 
 foreach ($f in 'index.html', 'manifest.json', 'flutter_bootstrap.js', 'main.dart.js', 'canvaskit\canvaskit.wasm') {
     if (-not (Test-Path (Join-Path $out $f))) { throw "Build output incomplete: $f missing" }
+}
+
+# Test version: DEV in every name a tester sees, and hidden from search.
+if ($Dev) {
+    $changes = @(
+        @('manifest.json', '"name": "', '"name": "DEV '),
+        @('manifest.json', '"short_name": "Malnutrition"', '"short_name": "Malnutrition DEV"'),
+        @('index.html', 'apple-mobile-web-app-title" content="Malnutrition"', 'apple-mobile-web-app-title" content="Malnutrition DEV"'),
+        @('index.html', '<title>', '<meta name="robots" content="noindex"><title>DEV '),
+        @('index.html', '<div class="name">', '<div class="name">DEV ')
+    )
+    foreach ($c in $changes) {
+        $path = Join-Path $out $c[0]
+        $text = [IO.File]::ReadAllText($path)
+        if (-not $text.Contains($c[1])) { throw "DEV name not applied: '$($c[1])' missing in $($c[0])" }
+        [IO.File]::WriteAllText($path, $text.Replace($c[1], $c[2]), (New-Object Text.UTF8Encoding $false))
+    }
 }
 
 # Flutter still generates its own service worker; we use sw.js instead.

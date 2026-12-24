@@ -208,7 +208,7 @@ class DeveloperCredit extends StatelessWidget {
         ),
         const SizedBox(height: Space.xs),
         Text(
-          'v$appVersion',
+          versionLabel(),
           key: const Key('appVersion'),
           textDirection: TextDirection.ltr,
           style: const TextStyle(fontSize: 12, color: Color(0xFF8A9494)),

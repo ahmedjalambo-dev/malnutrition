@@ -91,6 +91,12 @@ void main() {
     expect(find.text('v$appVersion'), findsOneWidget);
   });
 
+  test('the test version is marked DEV, the normal one is not', () {
+    expect(isDevBuild, isFalse);
+    expect(versionLabel(), 'v$appVersion');
+    expect(versionLabel(dev: true), 'v$appVersion DEV');
+  });
+
   test('footer version matches pubspec.yaml', () {
     final line = File('pubspec.yaml')
         .readAsLinesSync()
