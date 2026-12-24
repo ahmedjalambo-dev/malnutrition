@@ -89,7 +89,7 @@ void main() {
     expect(overall(tester), ar.statusName(NutritionStatus.normal));
     expect(eligible(tester), ar.no);
     expect(find.text(ar.notice(Notice.onCutoffLine)), findsOneWidget);
-    expect(textIn('muac', ar.muacNotMeasured), findsOneWidget);
+    expect(textIn('muac', ar.notMeasured), findsOneWidget);
   });
 
   testWidgets('case 3: girl 8:11, 28 kg, 135 cm, oedema + -> red inpatient '

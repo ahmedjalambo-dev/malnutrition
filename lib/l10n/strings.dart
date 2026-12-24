@@ -57,6 +57,11 @@ class AppStrings {
   String get weight => _t('الوزن', 'Weight');
   String get height => _t('الطول', 'Height');
   String get muac => _t('محيط منتصف الذراع (MUAC)', 'MUAC');
+  String get notMeasurable =>
+      _t('تعذّر قياس الوزن أو الطول', 'Weight or height cannot be measured');
+  String get notMeasurableHint => _t(
+      'يصبح المواك مطلوباً. اترك ما لم يُقَس فارغاً.',
+      'MUAC becomes required. Leave empty what was not measured.');
   String get optional => _t('اختياري', 'Optional');
   String get oedema => _t('الوذمة الثنائية', 'Bilateral oedema');
   String get oedemaNone => _t('لا يوجد', 'None');
@@ -123,6 +128,10 @@ class AppStrings {
   String get errCalculation =>
       _t('تعذّر الحساب. راجع القيم المدخلة.', 'Could not calculate. Check the values.');
 
+  String get errMuacRequired => _t(
+      'المواك مطلوب عندما لا يُقاس الوزن أو الطول.',
+      'MUAC is required when weight or height is not measured.');
+
   String numberError(NumberError e, String example) => switch (e) {
         NumberError.empty => _t('هذا الحقل مطلوب.', 'This field is required.'),
         NumberError.invalid =>
@@ -176,7 +185,7 @@ class AppStrings {
       'Not calculated at 60 months (tables start at 61 months)');
   String get wfaNotApplicable => _t(
       'لا ينطبق بعد عمر 10 سنوات', 'Not applicable after 10 years');
-  String get muacNotMeasured => _t('لم يُقَس', 'Not measured');
+  String get notMeasured => _t('لم يُقَس', 'Not measured');
   String get noClassification => _t(
       'لا يوجد تصنيف: لم يُقَس المواك',
       'No category: MUAC was not measured');
@@ -256,6 +265,9 @@ class AppStrings {
         Notice.bmiStartsAt61Months => _t(
             'عمر 60 شهراً بالضبط: جداول BMI للعمر والوزن للعمر تبدأ من 61 شهراً، لذلك التصنيف بالمواك فقط.',
             'Age exactly 60 months: BMI-for-age and weight-for-age tables start at 61 months, so only MUAC is used.'),
+        Notice.weightHeightNotMeasured => _t(
+            'التصنيف بدون BMI للعمر لأن الوزن أو الطول لم يُقَس. قِسهما عند أول فرصة.',
+            'The category does not include BMI-for-age because weight or height was not measured. Measure them as soon as possible.'),
         Notice.borderlineMuacBoy14Plus => _t(
             'ولد عمره 14 سنة أو أكثر والمواك قريب من حد القطع (أقل من 5 ملم فوقه). الدليل يوصي بتحويل الأولاد الذين على الحد.',
             'Boy aged 14+ with MUAC close to the cut-off (less than 5 mm above it). The guideline says borderline boys should be referred.'),

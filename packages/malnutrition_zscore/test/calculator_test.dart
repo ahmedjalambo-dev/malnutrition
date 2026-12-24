@@ -145,6 +145,102 @@ void main() {
     expect(r.muacStatus, NutritionStatus.sam); // age 5: SAM < 130
   });
 
+  group('weight or height not measured (guideline page 3: MUAC only)', () {
+    // Boy, measured 1 Dec 2026. Born 2018-12-01: 96 months (8 years,
+    // MUAC SAM < 150, MAM < 155). Born 2014-12-01: 144 months (12 years).
+    AssessmentResult run(
+            {DateTime? birth,
+            double? weight,
+            double? height,
+            int? muac,
+            Oedema oedema = Oedema.none,
+            bool clothes = false}) =>
+        _calc().assess(AssessmentInput(
+            sex: Sex.male,
+            birthDate: birth ?? DateTime(2018, 12, 1),
+            measureDate: DateTime(2026, 12, 1),
+            weightKg: weight,
+            heightCm: height,
+            muacMm: muac,
+            oedema: oedema,
+            winterClothes: clothes));
+
+    test('MUAC alone decides: SAM, MAM, normal', () {
+      for (final (muac, status, eligible) in [
+        (149, NutritionStatus.sam, true),
+        (150, NutritionStatus.mam, true),
+        (154, NutritionStatus.mam, true),
+        (155, NutritionStatus.normal, false),
+      ]) {
+        final r = run(muac: muac);
+        expect(r.muacStatus, status, reason: 'MUAC $muac');
+        expect(r.overall, status, reason: 'MUAC $muac');
+        expect(r.eligible, eligible, reason: 'MUAC $muac');
+        expect(r.weightUsedKg, isNull);
+        expect(r.bmi, isNull);
+        expect(r.bmiZ, isNull);
+        expect(r.wfaZ, isNull);
+        expect(r.bmiStatus, NutritionStatus.notApplicable);
+        expect(r.wfaStatus, NutritionStatus.notApplicable);
+        expect(r.notices, [Notice.weightHeightNotMeasured]);
+      }
+    });
+
+    test('weight without height: weight-for-age still counts up to 10 years',
+        () {
+      // Boys, 96 months: -3 SD 17.3 kg, -2 SD 19.5 kg.
+      final r = run(weight: 19.4, muac: 160);
+      expect(r.wfaStatus, NutritionStatus.mam);
+      expect(r.wfaZ, isNotNull);
+      expect(r.bmi, isNull);
+      expect(r.weightUsedKg, 19.4);
+      expect(r.overall, NutritionStatus.mam); // MUAC itself is normal
+      expect(r.notices, contains(Notice.weightHeightNotMeasured));
+
+      final older = run(birth: DateTime(2014, 12, 1), weight: 25, muac: 185);
+      expect(older.wfaStatus, NutritionStatus.notApplicable);
+      expect(older.overall, NutritionStatus.normal);
+    });
+
+    test('height without weight: MUAC only', () {
+      final r = run(height: 125, muac: 152);
+      expect(r.bmi, isNull);
+      expect(r.overall, NutritionStatus.mam);
+      expect(r.notices, [Notice.weightHeightNotMeasured]);
+    });
+
+    test('MUAC is required when weight or height is missing', () {
+      expect(() => run(), throwsArgumentError);
+      expect(() => run(weight: 25), throwsArgumentError);
+      expect(() => run(height: 125), throwsArgumentError);
+      expect(() => run(oedema: Oedema.plus1), throwsArgumentError);
+      expect(run(weight: 25, height: 125).overall, NutritionStatus.normal);
+    });
+
+    test('oedema is still SAM and referral', () {
+      final r = run(muac: 170, oedema: Oedema.plus1);
+      expect(r.overall, NutritionStatus.sam);
+      expect(r.referInpatient, isTrue);
+    });
+
+    test('winter clothes: nothing to subtract without a weight', () {
+      expect(run(muac: 170, clothes: true).notices,
+          isNot(contains(Notice.clothesCorrectionApplied)));
+      expect(run(weight: 25, muac: 170, clothes: true).weightUsedKg, 24.7);
+    });
+
+    test('age 60 months keeps its own notice', () {
+      final r = run(birth: DateTime(2021, 12, 1), muac: 128);
+      expect(r.overall, NutritionStatus.sam);
+      expect(r.notices, [Notice.bmiStartsAt61Months]);
+    });
+
+    test('boy 14+ just above the MUAC cut-off is still flagged', () {
+      final r = run(birth: DateTime(2012, 12, 1), muac: 204);
+      expect(r.notices, contains(Notice.borderlineMuacBoy14Plus));
+    });
+  });
+
   test('outside 5-17 years is rejected', () {
     expect(
         () => _calc().assess(AssessmentInput(

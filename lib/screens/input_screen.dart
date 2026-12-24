@@ -67,6 +67,9 @@ class _InputScreenState extends State<InputScreen> {
   late DateTime _measure;
   Oedema _oedema = Oedema.none;
   bool _clothes = false;
+
+  /// Weight or height cannot be measured: both optional, MUAC required.
+  bool _notMeasurable = false;
   bool _reminderClosed = false;
 
   Msg? _sexErr, _birthErr, _weightErr, _heightErr, _muacErr;
@@ -134,6 +137,7 @@ class _InputScreenState extends State<InputScreen> {
       _muac.text.isEmpty &&
       _oedema == Oedema.none &&
       !_clothes &&
+      !_notMeasurable &&
       _measure == _today;
 
   void _clear() {
@@ -144,6 +148,7 @@ class _InputScreenState extends State<InputScreen> {
       _measure = _today;
       _oedema = Oedema.none;
       _clothes = false;
+      _notMeasurable = false;
       _weight.clear();
       _height.clear();
       _muac.clear();
@@ -187,6 +192,7 @@ class _InputScreenState extends State<InputScreen> {
 
   Msg? _checkDecimal(TextEditingController c, String example, double min,
       double max, Msg range) {
+    if (_notMeasurable && c.text.trim().isEmpty) return null;
     final p = parseOneDecimal(c.text);
     if (!p.ok) return (s) => s.numberError(p.error!, example);
     if (p.value! < min || p.value! > max) return range;
@@ -205,7 +211,12 @@ class _InputScreenState extends State<InputScreen> {
     FocusScope.of(context).unfocus();
     final s = AppStrings.of(context);
     Msg? muacErr;
-    if (_muac.text.trim().isNotEmpty) {
+    // With both weight and height filled in, MUAC stays optional.
+    final muacRequired = _notMeasurable &&
+        (_weight.text.trim().isEmpty || _height.text.trim().isEmpty);
+    if (_muac.text.trim().isEmpty) {
+      if (muacRequired) muacErr = (s) => s.errMuacRequired;
+    } else {
       final p = parseWhole(_muac.text);
       if (!p.ok) {
         muacErr = (s) => s.numberError(p.error!, '165');
@@ -234,8 +245,9 @@ class _InputScreenState extends State<InputScreen> {
       return;
     }
 
-    final weight = parseOneDecimal(_weight.text).value!;
-    final height = parseOneDecimal(_height.text).value!;
+    // Null when left empty (only allowed with "cannot be measured").
+    final weight = parseOneDecimal(_weight.text).value;
+    final height = parseOneDecimal(_height.text).value;
     final muacText = _muac.text.trim();
     final muac = muacText.isEmpty ? null : parseWhole(muacText).value!.toInt();
 
@@ -606,6 +618,7 @@ class _InputScreenState extends State<InputScreen> {
                   controller: _weight,
                   focusNode: _weightFocus,
                   label: s.weight,
+                  tag: _notMeasurable ? s.optional : null,
                   unit: s.kg,
                   decimal: true,
                   error: _weightErr?.call(s),
@@ -622,6 +635,7 @@ class _InputScreenState extends State<InputScreen> {
                   controller: _height,
                   focusNode: _heightFocus,
                   label: s.height,
+                  tag: _notMeasurable ? s.optional : null,
                   unit: s.cm,
                   decimal: true,
                   error: _heightErr?.call(s),
@@ -640,7 +654,7 @@ class _InputScreenState extends State<InputScreen> {
               controller: _muac,
               focusNode: _muacFocus,
               label: s.muac,
-              tag: s.optional,
+              tag: _notMeasurable ? null : s.optional,
               unit: s.mm,
               decimal: false,
               action: TextInputAction.done,
@@ -649,6 +663,17 @@ class _InputScreenState extends State<InputScreen> {
                 if (_muacErr != null) setState(() => _muacErr = null);
               },
             ),
+          ),
+          SwitchRow(
+            key: const Key('notMeasurableField'),
+            title: s.notMeasurable,
+            subtitle: s.notMeasurableHint,
+            value: _notMeasurable,
+            // The required fields change, so old messages no longer apply.
+            onChanged: (v) => setState(() {
+              _notMeasurable = v;
+              _weightErr = _heightErr = _muacErr = null;
+            }),
           ),
         ],
       );

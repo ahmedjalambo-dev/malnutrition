@@ -33,6 +33,9 @@ If code, comments or anything else disagrees with the PDF, the PDF wins.
 7. Age = completed months (5:3 = 63 months). Programme ages: 60-215 months.
    BMI-for-age from 61 months; weight-for-age 61-120 months only.
 8. When the guideline is unclear, ask the user. Do not guess.
+9. Weight or height not measured: MUAC is required and is enough for
+   admission (guideline page 3). BMI-for-age is then left out and the result
+   says so; weight-for-age still counts if the weight is known.
 
 ## Layout
 
@@ -40,6 +43,20 @@ If code, comments or anything else disagrees with the PDF, the PDF wins.
   plus JSON assets). The app depends on it with a path dependency.
 - `lib/`: the Flutter app (UI only; no clinical logic here).
 - `docs/guideline.pdf`: the guideline.
+
+## Branches
+
+`feature/...` -> `dev` (test version) -> `main`. A push to `main` publishes to
+the nurses at once (GitHub Pages), so merge `dev` into `main` only after the
+user has tested and agreed.
+
+- `dev` publishes to Cloudflare Pages, https://malnutrition-dev.pages.dev
+  (`.github/workflows/dev.yml`). Never publish a test version on
+  ahmedjalambo-dev.github.io: it would share browser storage with the nurses'
+  version, and `web/sw.js` would delete their offline copy.
+- Android test app ("Malnutrition DEV", installs next to the real one):
+  `flutter build apk --debug --target-platform android-arm64 --dart-define=APP_CHANNEL=dev`
+- Test web version: `tool\build_web.ps1 -Dev`
 
 ## Commands
 
@@ -61,6 +78,9 @@ If code, comments or anything else disagrees with the PDF, the PDF wins.
 
 ## Open decisions (waiting for the nutrition team)
 
-See `packages/malnutrition_zscore/README.md`: SAM at -3 SD, clothes
-correction at exactly 10 years, "borderline" MUAC for boys 14+ (5 mm),
-rounding to one decimal, age 60 months.
+See `packages/malnutrition_zscore/README.md`: clothes correction at exactly
+10 years.
+
+Approved by the nutrition team (December 2026): SAM below -3 SD, "borderline"
+MUAC for boys 14+ (less than 5 mm above the cut-off), rounding to one decimal,
+MUAC only at age 60 months.

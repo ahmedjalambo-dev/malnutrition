@@ -1,6 +1,6 @@
 // The app version shown in the footer. Keep it equal to the version in
 // pubspec.yaml (without the +build part); a test checks that they match.
-const String appVersion = '1.1.1';
+const String appVersion = '1.2.0';
 
 /// True in the test version (dev branch), built with
 /// --dart-define=APP_CHANNEL=dev. Nurses' builds never set it.

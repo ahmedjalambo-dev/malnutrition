@@ -13,8 +13,10 @@ class ResultScreen extends StatelessWidget {
   final AssessmentResult result;
   final Sex sex;
   final DateTime measureDate;
-  final double weightEnteredKg;
-  final double heightCm;
+
+  /// Null when not measured.
+  final double? weightEnteredKg;
+  final double? heightCm;
   final int? muacMm;
 
   const ResultScreen({
@@ -22,14 +24,19 @@ class ResultScreen extends StatelessWidget {
     required this.result,
     required this.sex,
     required this.measureDate,
-    required this.weightEnteredKg,
-    required this.heightCm,
+    this.weightEnteredKg,
+    this.heightCm,
     this.muacMm,
   });
 
   static const _oedemaNotices = {
     Notice.oedemaReferInpatient,
     Notice.severeOedemaComplication,
+  };
+
+  static const _warnings = {
+    Notice.borderlineMuacBoy14Plus,
+    Notice.weightHeightNotMeasured,
   };
 
   @override
@@ -41,6 +48,23 @@ class ResultScreen extends StatelessWidget {
         r.notices.where((n) => !_oedemaNotices.contains(n)).toList();
     final clothes = r.notices.contains(Notice.clothesCorrectionApplied);
     final at60 = r.notices.contains(Notice.bmiStartsAt61Months);
+
+    // Only what was measured; MUAC is shown with the indicators.
+    final entered = weightEnteredKg, used = r.weightUsedKg, bmi = r.bmi;
+    final height = heightCm;
+    final measured = [
+      if (clothes && entered != null)
+        _ValueRow(s.weightEntered, '${formatOneDecimal(entered)} ${s.kg}'),
+      if (used != null)
+        _ValueRow(s.weightUsed, '${formatOneDecimal(used)} ${s.kg}',
+            key: const Key('weightUsed')),
+      if (height != null)
+        _ValueRow(s.heightLabel, '${formatOneDecimal(height)} ${s.cm}',
+            key: const Key('heightUsed')),
+      if (bmi != null)
+        _ValueRow(s.bmi, formatOneDecimal(bmi),
+            key: const Key('bmi'), emphasis: true),
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -78,7 +102,7 @@ class ResultScreen extends StatelessWidget {
                         key: const Key('bmiForAge'),
                         title: s.bmiForAge,
                         detail: r.bmiZ == null
-                            ? s.notCalculated60
+                            ? (at60 ? s.notCalculated60 : s.notMeasured)
                             : '${s.zScore}  ${formatZ(r.bmiZ!)}',
                         status: r.bmiStatus,
                       ),
@@ -87,7 +111,11 @@ class ResultScreen extends StatelessWidget {
                         key: const Key('weightForAge'),
                         title: s.weightForAge,
                         detail: r.wfaZ == null
-                            ? (at60 ? s.notCalculated60 : s.wfaNotApplicable)
+                            ? (at60
+                                ? s.notCalculated60
+                                : r.ageMonths > kWfaMaxAgeMonths
+                                    ? s.wfaNotApplicable
+                                    : s.notMeasured)
                             : '${s.zScore}  ${formatZ(r.wfaZ!)}',
                         status: r.wfaStatus,
                       ),
@@ -96,29 +124,19 @@ class ResultScreen extends StatelessWidget {
                         key: const Key('muac'),
                         title: s.muacTable2,
                         detail: muacMm == null
-                            ? s.muacNotMeasured
+                            ? s.notMeasured
                             : '${ltr('$muacMm')} ${s.mm}',
                         status: r.muacStatus,
                       ),
                     ],
                   ),
-                  Section(
-                    title: s.measurements,
-                    icon: Icons.straighten_rounded,
-                    gap: Space.md,
-                    children: [
-                      if (clothes)
-                        _ValueRow(s.weightEntered,
-                            '${formatOneDecimal(weightEnteredKg)} ${s.kg}'),
-                      _ValueRow(s.weightUsed,
-                          '${formatOneDecimal(r.weightUsedKg)} ${s.kg}',
-                          key: const Key('weightUsed')),
-                      _ValueRow(
-                          s.heightLabel, '${formatOneDecimal(heightCm)} ${s.cm}'),
-                      _ValueRow(s.bmi, formatOneDecimal(r.bmi),
-                          key: const Key('bmi'), emphasis: true),
-                    ],
-                  ),
+                  if (measured.isNotEmpty)
+                    Section(
+                      title: s.measurements,
+                      icon: Icons.straighten_rounded,
+                      gap: Space.md,
+                      children: measured,
+                    ),
                   if (otherNotices.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: Space.xl),
@@ -138,7 +156,7 @@ class ResultScreen extends StatelessWidget {
                           for (final n in otherNotices) ...[
                             NoticeCallout(
                               text: s.notice(n),
-                              tone: n == Notice.borderlineMuacBoy14Plus
+                              tone: _warnings.contains(n)
                                   ? NoticeTone.warning
                                   : NoticeTone.info,
                             ),
